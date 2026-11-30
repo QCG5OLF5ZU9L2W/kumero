@@ -640,3 +640,40 @@ in einem Zug – alles oder nichts), `node tests/browser/beschaffung.mjs` (69: A
 Filter mit Treffer in der Zwischenzeile, Beschaffung mit Warenkorb, Artikelanlage und Rest, Treffer in der Artikelgruppe
 im Bestand), `node tests/browser/lager.mjs` (153). Nicht geprüft: PHP 8.5, PostgreSQL 19, das Update eines Bestands mit
 Anforderungen aus 0.7.98 auf der VM, schmale Bildschirme.
+
+## 12.5 Nachtrag vom 2026-11-30, 15:00 (F235): Prüfpunkte je Art – und keiner hält auf (nicht gebaut)
+
+**WK21 – die vorgelegte Tabelle** (Vorschlag aus dem, was kumero am Artikel kennt; keine Aussage darüber, was eine Vorschrift
+oder das Qualitätsmanagement verlangt – das prüft der Verantwortliche):
+
+| Prüfpunkt | Arzneimittel | Medizinprodukt | Verbrauch | sonstiges |
+|---|---|---|---|---|
+| Richtiger Artikel (gescannte GTIN, sonst Sichtprüfung) | ja | ja | ja | ja |
+| Menge gegen bestellt | ja | ja | ja | ja |
+| Verpackung unversehrt | ja | ja | ja | ja |
+| Charge wie auf der Packung | ja | wenn der Artikel eine Charge hat | wenn der Artikel eine Charge hat | – |
+| Seriennummer wie auf dem Stück | – | wenn der Artikel eine Seriennummer hat | – | wenn der Artikel eine Seriennummer hat |
+| Verfall wie auf der Packung | ja | wenn Verfall Pflicht ist | wenn Verfall Pflicht ist | – |
+| Restlaufzeit reicht aus | ja | wenn Verfall Pflicht ist | wenn Verfall Pflicht ist | – |
+| Sterilverpackung unversehrt | – | zum Einschalten | – | – |
+| Kennzeichnung vorhanden (CE, UDI) | – | ja | – | – |
+| Gebrauchsanweisung liegt bei | zum Einschalten | zum Einschalten | – | – |
+| Teile vollständig laut Stückliste | – | wenn der Artikel eine Stückliste hat | – | wenn der Artikel eine Stückliste hat |
+| Temperatur beim Eingang | zum Einschalten | zum Einschalten | – | – |
+
+Antwort des Verantwortlichen:
+
+> „Punkte, in denen man nicht weiterkommt, wenn was fehlt, gehen nicht; kurzer Hinweis mit Nervfaktor ist OK.“
+
+| # | Festlegung | Stand |
+|---|---|---|
+| WK22 | **Kein Prüfpunkt sperrt den Zugang.** Das Wort „Pflicht“ aus dem Vorschlag entfällt; in der Tabelle steht „ja“ für „wird gefragt“. Wer einen Punkt nicht beantwortet, kann trotzdem buchen. | **entschieden** |
+| WK23 | **Der Hinweis:** Beim Buchen mit offenen Prüfpunkten nennt kumero sie in einem Satz („Zeile 2: Verfall und Restlaufzeit nicht geprüft“) und fragt einmal nach: „Trotzdem buchen“ – ein Klick mehr, kein Grund einzutippen. Das ist der „Nervfaktor“. Sind alle Punkte beantwortet, kommt keine Frage. | Lesart, zu bestätigen |
+| WK24 | **Im Protokoll steht, was war:** je Prüfpunkt „in Ordnung“, „Abweichung“ (mit Grund) oder **„nicht geprüft“** – nichts wird stillschweigend als geprüft gewertet. An der Lieferung und in der Liste der Lieferungen ist zu sehen, dass Punkte offen blieben. | Lesart, zu bestätigen |
+| WK25 | **Dasselbe gilt für WK7:** „Gebucht wird, was angenommen ist“ bleibt – aber „angenommen“ ist die Vorgabe. Nur wer eine Position ausdrücklich „nicht angenommen“ setzt, hält sie aus dem Bestand. Auch die Restlaufzeit und die Temperatur warnen nur (AE4). | Lesart, zu bestätigen |
+| WK26 | **Schnell für den Regelfall:** „Alles in Ordnung“ je Zeile und für die ganze Lieferung als ein Klick; nur Abweichungen brauchen mehr. | Lesart, zu bestätigen |
+
+**Noch offen** (im Chat gefragt, nicht beantwortet): Was „ausreichende Restlaufzeit“ ist – vorgeschlagen eine Zahl von Tagen
+je Artikel mit Vorgabe je Buch (90); ob für Positionen „nicht fürs Lager“ drei Punkte reichen (richtig geliefert, Menge,
+unversehrt); ob Betäubungsmittel weiter nicht im Lager geführt werden.
+
