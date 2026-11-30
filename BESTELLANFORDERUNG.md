@@ -555,3 +555,36 @@ sind die Quelle selbst: amtlich bzw. vom Hersteller gepflegt, und bei EUDAMED oh
 Preise, Verfügbarkeit oder Bilder aus Shops; Abruf von Angeboten; Bestellen über eine Schnittstelle (BA20: keine
 Schnittstelle zu einem Shop); Arzneimittel-Stammdaten (PZN).
 
+### 14.5 Entscheidungen vom 2026-11-30, 14:22 (F233) – nicht gebaut
+
+> „Wir planen die API-Anbindung mit und planen konfigurierbar die Nutzung und den jeweiligen API-Adapter später im Sinne
+> eines Software-Abstraktionslayers. Ansonsten machen deine Antworten Sinn. 1. Die Entscheidung überlassen wir mit
+> Vorstehendem dem Administrator. 2. Eine API an eine AI ist abstrakter. 3. Passt. Was also im Ergebnis erwartet wird:
+> Die Stammdaten kommen via Knopfdruck in das System.“
+
+| # | Stand |
+|---|---|
+| SD1 | **Entschieden: Die Ausnahme gilt.** kumero darf eine GTIN nach außen senden – wenn der Administrator des Mandanten es eingeschaltet hat. Eingetragen in CLAUDE.md unter „Grenzen“ als benannte Ausnahme. |
+| SD2 | **Entschieden: keine feste Quelle.** Welche Quelle genutzt wird, ist Konfiguration (SD13–SD16); auch ein Sprachmodell kann eine sein (SD17). |
+| SD3, SD4, SD5 | **Entschieden („passt“):** Vorgabe aus; nur auf Knopfdruck; gesendet wird nur die GTIN, vom Server aus. |
+| SD6–SD12 | „Deine Antworten machen Sinn“ – gelten als Arbeitsstand; nicht einzeln bestätigt. |
+
+**Die Abstraktionsschicht – wie sie gelesen ist, zu bestätigen**
+
+| # | Gelesen als |
+|---|---|
+| SD13 | **Ein Dienst des Kerns, „Stammdatenquelle“:** Er nimmt eine GTIN und liefert eine genormte Antwort – Bezeichnung, Hersteller, Herstellernummer bzw. Modell, Art, Risikoklasse, Nomenklatur, Packungsangaben; dazu Quelle, Stand und **Güte** (SD18). Lager, Beschaffung und Wareneingang kennen nur diesen Dienst, nie eine Quelle beim Namen. |
+| SD14 | **Adapter hinter dem Dienst:** Jeder Adapter übersetzt eine Quelle in die genormte Antwort. Ein Adapter ist austauschbar und einzeln ein- und ausschaltbar; ein neuer kommt dazu, ohne dass Lager oder Beschaffung sich ändern. Adapter liegen als eigene, kleine Einheiten vor (im Kern oder als Modul am Mandanten – offen, SD20). |
+| SD15 | **Konfiguration je Mandant, durch den Administrator** (Mandant → eine Seite „Stammdatenquellen“): je Adapter ein/aus, Reihenfolge (gefragt wird der Reihe nach, bis einer etwas liefert – oder alle, und der Nutzer sieht die Antworten nebeneinander), Adresse, Zugangsschlüssel, Zeitgrenze. Die Seite nennt je Adapter, **wohin** gesendet wird und **was**: die GTIN. |
+| SD16 | **Zugangsschlüssel** eines Adapters liegen im Tresor am Mandanten (wie beim Paperless-Zugang), nie in der Konfigurationsdatei, nie im Protokoll, nie im Repository. |
+| SD17 | **Ein Adapter zu einem Sprachmodell ist möglich** – als einer unter mehreren, vom Administrator eingeschaltet, mit dessen eigenem Zugang. Gesendet wird auch dort nur die GTIN und die feste Frage nach den genormten Feldern. **Die Bedenken aus 14.2 bleiben und werden sichtbar gemacht statt verboten:** Die Antwort eines Sprachmodells trägt die Güte „ungeprüft“ und steht so im Vorschlag; sie wird nie ohne Blick des Nutzers übernommen. Ob das Modell selbst im Netz nachschlagen darf (und damit Quellen nennt) oder nur aus seinem Wissen antwortet, ist Sache des Adapters und seiner Einstellung. |
+| SD18 | **Güte der Antwort**, vom Adapter gesetzt und im Vorschlag wie am Artikel sichtbar: *amtliches Register* (EUDAMED, GUDID) · *Angabe des Herstellers* (GS1) · *ungeprüft* (Sprachmodell, sonstige). In der Wareneingangskontrolle zählt für den Abgleich „richtiger Artikel“ nur, was nicht „ungeprüft“ ist. |
+| SD19 | **Der Knopf:** „Stammdaten suchen“ neben dem Feld GTIN – am Artikel, beim Anlegen eines Artikels in der Beschaffung, in der Wareneingangskontrolle. Ist kein Adapter eingeschaltet, ist der Knopf gesperrt und nennt den Grund („Keine Stammdatenquelle eingeschaltet – das stellt der Administrator ein“). Drücken darf, wer Artikel anlegen oder ergänzen darf. |
+| SD20 | **Offen:** Wo liegen die Adapter – im Kern (`Kumero\Api\V1`, wie die Belegablage) oder als Modul am Mandanten, das der Administrator einschaltet (dann wäre das Einschalten des Moduls schon die Entscheidung)? Welcher Adapter wird als erster gebaut – EUDAMED (frei, ohne Konto) als Nachweis, dass die Schicht trägt? Und: Reihenfolge „der Erste, der liefert“ oder „alle nebeneinander“? |
+
+**Erwartetes Ergebnis, wörtlich:** „Die Stammdaten kommen via Knopfdruck in das System.“ – Der Nutzer erfasst oder
+scannt die GTIN, drückt „Stammdaten suchen“, sieht den Vorschlag mit Quelle und Güte und übernimmt ihn in den Artikel.
+
+**Reihenfolge („wir planen … später“):** Jetzt wird die Schicht mitgeplant – Lager, Beschaffung und Wareneingang bekommen
+die Anschlussstelle (den Knopf, gesperrt mit Grund). Die Adapter selbst kommen später, jeder als eigener Schritt.
+

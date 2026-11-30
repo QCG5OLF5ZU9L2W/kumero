@@ -45,6 +45,7 @@ Nächstes ansteht und welche Entscheidungen offen sind. Gearbeitet wird auf dem 
 - Keine Tokens, Schlüssel oder Registrierungslinks in Commits oder Chats. Der private Freigabeschlüssel
   des Projektverantwortlichen liegt nie auf einem Server. Benannte Ausnahme (F171): `installer.sh` erzeugt auf Nachfrage einen
   Schlüssel auf der Maschine; sie gibt sich dann selbst frei, und das steht sichtbar in `/etc/kumero/selbst-freigegeben`.
+- Benannte Ausnahme (F233, **noch nicht gebaut**): **Stammdaten zu einer GTIN** über einen Adapter, den der Administrator des Mandanten eingeschaltet hat (öffentliches Register oder ein anderer Dienst). In der Vorgabe ist alles aus; abgefragt wird nur auf Knopfdruck eines Menschen, vom Server aus; **gesendet wird ausschließlich die GTIN** – nie ein Mandant, Nutzer, Beleg, Betrag oder eine Angabe zu einer Person. Die Antwort ist ein Vorschlag mit Quelle. Alles andere bleibt, wie oben: lokal.
 - Logs enthalten keine Buchungsinhalte.
 - **Keine Sitzung ohne Passkey in kumero – auch nicht als Schalter, Modus oder Testhilfe.** Die Spielwiese öffnet sich durch einen Pförtner außerhalb von kumero (F183); wer dafür etwas braucht, baut es dort.
 
