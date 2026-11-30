@@ -4,12 +4,14 @@
 // dessen, was schon angefordert oder bestellt ist). Oben die Liste, unten die gewählte Anforderung mit Positionen und
 // Verlauf (F137). Der Einkauf hakt die Positionen in der Anforderung ab (BA21); eine Liste je Lieferant gibt es nicht.
 // Knöpfe an festem Platz, gesperrt mit Grund (F106). Sortierung und Filter am Spaltenkopf (F91), Spalten verschiebbar (F146).
-// Doppelklick und Enter öffnen, was zu entscheiden ist (F150): den Entwurf zum Bearbeiten, die offene Position zum
-// Abhaken, die bestellte zum Melden des Eingangs.
+// Doppelklick und Enter öffnen, was zu entscheiden ist (F150): den Entwurf zum Bearbeiten, die freigegebene Anforderung und
+// die offene Position zur Beschaffung, die bestellte Position zum Melden des Eingangs.
+// Anforderung und Beschaffung sind Grids zum Ausfüllen (anforderung.js, Abschnitt 13).
 import { h, seitenkopf, knopf, sperren, datumText, datumFeld, reiterleiste, zeit } from '/kern/ui/bausteine.js';
 import { tabellenfilter } from '/kern/ui/tabellenfilter.js';
 import { teiler } from '/kern/ui/teiler.js';
-import { mengeText, mengeLesen, preisText, preisLesen, dialog, rfeld, rwahl, stil } from './gemeinsam.js';
+import { mengeText, mengeLesen, preisText, dialog, rfeld, rwahl, stil } from './gemeinsam.js';
+import { anforderungDialog as anforderungGrid, beschaffungDialog as beschaffungGrid } from './anforderung.js';
 
 const STAND = { entwurf: 'Entwurf', angefordert: 'angefordert', freigegeben: 'freigegeben', abgelehnt: 'abgelehnt', zurueckgezogen: 'zurückgezogen', teilweise_bestellt: 'teilweise bestellt',
   bestellt: 'bestellt', teilweise_erhalten: 'teilweise erhalten', erledigt: 'erledigt' };
@@ -17,14 +19,10 @@ const POSITION = { offen: 'offen', bestellt: 'bestellt', erhalten: 'erhalten', g
 const WOZU = { freigabe: 'zur Freigabe', rueckfrage: 'zur Rückfrage', bestellen: 'zum Bestellen' };
 const VERLAUF = { angefordert: 'hat angefordert', weitergeleitet: 'hat weitergeleitet', uebernommen: 'hat übernommen', freigegeben: 'hat freigegeben', abgelehnt: 'hat abgelehnt',
   zurueckgezogen: 'hat zurückgezogen', bestellt: 'hat als bestellt abgehakt', zurueckgenommen: 'hat den Haken zurückgenommen', gestrichen: 'hat gestrichen', geteilt: 'hat geteilt', erhalten: 'hat den Eingang gemeldet' };
-const ARTEN = [['verbrauch', 'Verbrauch'], ['medizinprodukt', 'Medizinprodukt'], ['arzneimittel', 'Arzneimittel'], ['sonstiges', 'sonstiges']];
-// Was beim Abhaken stehen bleibt, bis der Einkäufer es ändert (BA23): wer fünf Positionen im selben Warenkorb hat, tippt es einmal
-const merk = { lieferant: '', bestellnummer: '', bestellt_am: '', liefertermin: '' };
-
 export async function zeigen(b, k) {
   stil();
   b.classList.add('listenseite', 'beschaffung');
-  let d = { anforderungen: [], darf: {}, vorschlag: [], artikel: [], gruppen: [], personen: [], rollen: [], lieferanten: [], bezug: {}, lager: false, heute: '' };
+  let d = { anforderungen: [], darf: {}, vorschlag: [], artikel: [], gruppen: [], personen: [], rollen: [], lieferanten: [], bezug: {}, vorgaben: {}, lager: false, heute: '' };
   let ansicht = 'beimir';
   let anfId = null;
   let posId = null;
@@ -42,7 +40,7 @@ export async function zeigen(b, k) {
     ab: knopf('Ablehnen …', ablehnenDialog, '', { id: 'bs-ablehnen', title: 'Die Anforderung mit Grund ablehnen' }),
     uebernahme: knopf('In Anforderung übernehmen …', vorschlagUebernehmen, '', { id: 'bs-uebernahme', title: 'Die markierten Zeilen des Vorschlags als Positionen einer neuen Anforderung' }),
     // an der Position
-    haken: knopf('Als bestellt abhaken …', () => bestellenDialog(pos()), 'primaer', { id: 'bs-haken', title: 'Erfassen, was bestellt wurde: Menge, Lieferant, Bestellnummer, Termin, Preis' }),
+    haken: knopf('Beschaffung …', () => beschaffungDialog(anf(), posId), 'primaer', { id: 'bs-haken', title: 'Erfassen, was bestellt wurde, und abhaken – alle Positionen der Anforderung in einem Grid' }),
     hakenWeg: knopf('Haken zurücknehmen', hakenZurueck, '', { id: 'bs-haken-weg', title: 'Einen falsch gesetzten Haken zurücknehmen – die Position ist wieder offen' }),
     streichen: knopf('Streichen …', streichenDialog, '', { id: 'bs-streichen', title: 'Die Position wird nicht bestellt – mit Grund' }),
     erhalten: knopf('Eingang melden …', () => erhaltenDialog(pos()), '', { id: 'bs-erhalten', title: 'Melden, was angekommen ist – ganz oder in Teilmengen' }),
@@ -57,6 +55,9 @@ export async function zeigen(b, k) {
     h('div', { class: 'bs-leiste nicht-drucken' }, kn.weiter, kn.nehmen, kn.frei, kn.ab),
     reiter, stand, teiler(liste, unten, { id: 'bs-teilung', hoehe: 320 }));
 
+  const kontext = () => ({ d, k, basis, laden, nachVorschlag: () => gehakt.clear() });
+  const anforderungDialog = (x, vorgabe) => anforderungGrid(kontext(), x, vorgabe);
+  const beschaffungDialog = (x, zuerst) => beschaffungGrid(kontext(), x, zuerst);
   const anf = () => d.anforderungen.find((x) => x.id === anfId) || null;
   const pos = () => anf()?.positionen.find((p) => p.id === posId) || null;
   const artikelVon = (id) => d.artikel.find((a) => a.id === id) || null;
@@ -71,7 +72,7 @@ export async function zeigen(b, k) {
     { id: 'am', titel: 'Angefordert am', klasse: 'eng', wert: (x) => (x.angefordert_am ? datumText(x.angefordert_am) : ''), sortwert: (x) => x.angefordert_am || '' },
     { id: 'termin', titel: 'Gewünscht bis', klasse: 'eng', wert: (x) => (x.termin ? datumText(x.termin) : ''), sortwert: (x) => x.termin || '' },
     { id: 'positionen', titel: 'Positionen', klasse: 'zahl', wert: (x) => `${x.positionen.length}${offenePos(x) && x.zustand === 'freigegeben' ? ` (${offenePos(x)} offen)` : ''}`, sortwert: (x) => x.positionen.length,
-      suchtext: (x) => x.positionen.map((p) => `${p.bezeichnung} ${p.lieferant || ''} ${p.bestellnummer || ''}`).join(' ') },
+      suchtext: (x) => x.positionen.map((p) => [p.bezeichnung, p.lieferant, p.bestellnummer, p.hersteller, p.hersteller_nummer, p.vermerk].filter(Boolean).join(' ')).join(' · ') },
   ];
   const filter = tabellenfilter(spalten, () => zeichnen(), { id: 'beschaffung.anforderungen' });
   const vSpalten = [
@@ -109,16 +110,22 @@ export async function zeigen(b, k) {
     g.ab = entscheiden;
     return g;
   }
+  /** Warum sich die Beschaffung zu einer Anforderung nicht öffnen lässt – null, wenn es geht. */
+  function beschaffenGrund(x) {
+    return (d.darf.bestellen ? null : 'Dir fehlt das Recht zu bestellen')
+      || (x.zustand !== 'freigegeben' ? (x.zustand === 'entwurf' || x.zustand === 'angefordert' ? 'Bestellen lässt sich erst, was freigegeben ist' : `Die Anforderung ist ${STAND[x.zustand]}`) : null)
+      || (x.positionen.some((p) => p.zustand === 'offen') ? null : 'Keine Position ist mehr offen');
+  }
   /** Warum ein Knopf an der Position nicht geht. */
   function posGruende(x, p) {
     const darf = d.darf;
     const keine = 'Wähle zuerst eine Position';
-    if (!x || !p) return { haken: keine, hakenWeg: keine, streichen: keine, erhalten: keine };
+    if (!x || !p) return { haken: x ? beschaffenGrund(x) : keine, hakenWeg: keine, streichen: keine, erhalten: keine };
     const einkauf = darf.bestellen ? null : 'Dir fehlt das Recht zu bestellen';
     const nichtFrei = x.zustand !== 'freigegeben' ? (x.zustand === 'entwurf' || x.zustand === 'angefordert' ? 'Bestellen lässt sich erst, was freigegeben ist' : `Die Anforderung ist ${STAND[x.zustand]}`) : null;
     const offen = p.zustand === 'offen' ? null : `Die Position ist ${POSITION[p.zustand]}`;
     return {
-      haken: einkauf || nichtFrei || offen || (p.art === 'lager' && !d.lager ? 'Die Position ist fürs Lager, das Modul Lager ist in diesem Buch aber nicht aktiv' : null),
+      haken: beschaffenGrund(x),
       streichen: einkauf || nichtFrei || offen,
       hakenWeg: einkauf || (p.zustand !== 'bestellt' ? (p.zustand === 'offen' ? 'Die Position ist nicht bestellt' : `Die Position ist ${POSITION[p.zustand]}`) : (Number(p.erhalten_menge) > 0 ? 'Zu der Position ist schon etwas als erhalten gemeldet' : null)),
       erhalten: (darf.bestellen || (darf.anfordern && x.eigene) ? null : 'Den Eingang meldet, wer bestellen darf – oder wer die Anforderung angelegt hat')
@@ -156,7 +163,7 @@ export async function zeigen(b, k) {
           const tr = h('tr', { tabindex: '0', class: [x.id === anfId ? 'gewaehlt' : '', ['abgelehnt', 'zurueckgezogen', 'erledigt'].includes(x.stand) ? 'bs-leise' : ''], 'aria-selected': x.id === anfId ? 'true' : 'false', 'data-id': x.id },
             sp.map((s) => h('td', { class: s.klasse || '' }, s.wert(x))));
           const waehlen = () => { if (anfId !== x.id) { anfId = x.id; posId = null; zeichnen(); liste.querySelector(`tr[data-id="${x.id}"]`)?.focus(); } };
-          const oeffnen = () => { waehlen(); if (!gruende(x).aendern) anforderungDialog(x, null); };
+          const oeffnen = () => { waehlen(); if (!gruende(x).aendern) anforderungDialog(x, null); else if (!beschaffenGrund(x)) beschaffungDialog(x, null); };
           tr.addEventListener('click', waehlen);
           tr.addEventListener('dblclick', oeffnen);
           tr.addEventListener('keydown', (ev) => { if (ev.target !== tr) return; if (ev.key === 'Enter') { ev.preventDefault(); oeffnen(); } else if (ev.key === ' ') { ev.preventDefault(); waehlen(); } });
@@ -179,15 +186,17 @@ export async function zeigen(b, k) {
     const zahlSp = new Set([0, 2, 3, 4, 10]);
     const zeile = (p) => {
       const zellen = [String(p.nr),
-        [p.bezeichnung, p.art === 'frei' ? marke('nicht fürs Lager') : (p.meta ? marke('Artikelgruppe: einer davon') : (p.artikel ? null : marke('noch kein Artikel', 'warnung'))),
-          p.vermerk ? marke(p.vermerk) : null, p.bestell_vermerk ? marke(p.bestell_vermerk) : null],
+        [p.bezeichnung, p.art === 'frei' ? marke('nicht fürs Lager') : (p.meta ? marke('Artikelgruppe: einer davon') : (p.artikel ? null : marke(p.art === 'offen' ? 'fürs Lager: offen' : 'noch kein Artikel', p.art === 'offen' ? '' : 'warnung'))),
+          p.aut_idem && !p.meta ? marke('aut idem') : null, p.termin ? marke(`bis ${datumText(p.termin)}`) : null, p.vermerk ? marke(p.vermerk) : null, p.bestell_vermerk ? marke(p.bestell_vermerk) : null,
+          p.hersteller || p.hersteller_nummer ? marke([p.hersteller, p.hersteller_nummer].filter(Boolean).join(' · ')) : null,
+          p.link ? h('a', { href: p.link, target: '_blank', rel: 'noopener noreferrer', class: 'bs-marke bs-link', title: p.link }, 'Shop') : null],
         `${mengeText(p.menge)} ${p.einheit}`, p.bestellt_menge === null ? '' : mengeText(p.bestellt_menge), Number(p.erhalten_menge) > 0 ? mengeText(p.erhalten_menge) : '',
         [POSITION[p.zustand], p.ueberfaellig ? marke('überfällig', 'warnung') : null, p.grund ? marke(p.grund) : null],
         p.lieferant || '', p.bestellnummer || '', p.bestellt_am ? datumText(p.bestellt_am) : '', p.liefertermin ? datumText(p.liefertermin) : '', ...(d.darf.preise ? [preisText(p.preis)] : [])];
       const tr = h('tr', { tabindex: '0', class: [p.id === posId ? 'gewaehlt' : '', p.zustand === 'gestrichen' ? 'bs-leise' : ''], 'aria-selected': p.id === posId ? 'true' : 'false', 'data-id': p.id },
         zellen.map((z, n) => h('td', { class: zahlSp.has(n) ? 'zahl' : '' }, z)));
       const waehlen = () => { if (posId !== p.id) { posId = p.id; zeichneUnten(); unten.querySelector(`tr[data-id="${p.id}"]`)?.focus(); } };
-      const oeffnen = () => { waehlen(); const gg = posGruende(x, p); if (!gg.haken) bestellenDialog(p); else if (!gg.erhalten) erhaltenDialog(p); };
+      const oeffnen = () => { waehlen(); const gg = posGruende(x, p); if (p.zustand === 'offen' && !gg.haken) beschaffungDialog(x, p.id); else if (!gg.erhalten) erhaltenDialog(p); };
       tr.addEventListener('click', waehlen);
       tr.addEventListener('dblclick', oeffnen);
       tr.addEventListener('keydown', (ev) => { if (ev.target !== tr) return; if (ev.key === 'Enter') { ev.preventDefault(); oeffnen(); } else if (ev.key === ' ') { ev.preventDefault(); waehlen(); } });
@@ -255,108 +264,10 @@ export async function zeigen(b, k) {
     try { await k.api('POST', `${basis}/positionen/${p.id}/zuruecknehmen`, { json: {} }); await laden(anfId); k.melden(`Haken zurückgenommen – „${p.bezeichnung}“ ist wieder offen`); } catch (e) { k.fehler(e); }
   }
 
-  /**
-   * Anforderung anlegen oder ändern. x: die Anforderung oder null; vorgabe: Positionen aus dem Vorschlag (nur bei neu).
-   * Eine Position ist ein Artikel, eine Artikelgruppe („einer davon“), etwas Neues fürs Lager (der Artikel entsteht
-   * spätestens beim Bestellen, BA12) oder etwas, das nie ins Lager geht (BA16).
-   */
-  function anforderungDialog(x, vorgabe) {
-    let zeilen = x ? x.positionen.map((p) => ({ art: p.art, artikel: p.artikel, meta: p.meta, bezeichnung: p.bezeichnung, einheit: p.einheit, menge: p.menge, vermerk: p.vermerk || '' })) : (vorgabe || []);
-    const wofuer = h('input', { id: 'bs-f-wofuer', maxlength: '200', value: x?.wofuer || '', autocomplete: 'off' });
-    const termin = datumFeld({ id: 'bs-f-termin', value: x?.termin || '' });
-    const was = h('select', { id: 'bs-p-was' },
-      h('option', { value: '' }, '– wählen –'),
-      d.lager ? h('option', { value: 'neu' }, 'Neu fürs Lager (noch kein Artikel)') : null,
-      h('option', { value: 'frei' }, 'Nicht fürs Lager (Dienstleistung, Gerät, Verbrauch ohne Bestand)'),
-      d.gruppen.length ? h('optgroup', { label: 'Artikelgruppen – einer davon' }, d.gruppen.map((g) => h('option', { value: `m:${g.id}` }, g.bezeichnung))) : null,
-      d.artikel.length ? h('optgroup', { label: 'Artikel' }, d.artikel.map((a) => h('option', { value: `a:${a.id}` }, a.bezeichnung + (a.nummer ? ` (${a.nummer})` : '')))) : null);
-    const bez = h('input', { id: 'bs-p-bezeichnung', maxlength: '200', autocomplete: 'off' });
-    const einheit = h('input', { id: 'bs-p-einheit', maxlength: '20', autocomplete: 'off', value: 'Stück' });
-    const menge = h('input', { id: 'bs-p-menge', inputmode: 'decimal', autocomplete: 'off', value: '1' });
-    const vermerk = h('input', { id: 'bs-p-vermerk', maxlength: '200', autocomplete: 'off' });
-    const dazu = knopf('Dazu', hinzu, '', { id: 'bs-p-dazu', title: 'Die Position in die Anforderung aufnehmen' });
-    const wasHinweis = h('span', { id: 'bs-p-hinweis' }, ' ');
-    const tabelle = h('div', { class: 'bs-pos-rahmen', id: 'bs-f-positionen' });
-    const mitAnfordern = !x || (x.zustand === 'entwurf' && x.eigene);
-
-    const frei = () => was.value === 'neu' || was.value === 'frei';
-    function neueZeile() {
-      const m = mengeLesen(menge.value);
-      if (was.value === '') return { grund: 'Wähle, was gebraucht wird' };
-      if (m === null) return { grund: 'Menge größer als null erwartet' };
-      if (was.value.startsWith('a:')) {
-        const a = artikelVon(was.value.slice(2));
-        if (a.in_stuecken && !Number.isInteger(Number(m))) return { grund: 'Der Artikel wird in Stücken gezählt: ganze Zahl erwartet' };
-        return { zeile: { art: 'lager', artikel: a.id, meta: null, bezeichnung: a.bezeichnung, einheit: a.einheit, menge: m, vermerk: vermerk.value.trim() } };
-      }
-      if (was.value.startsWith('m:')) {
-        const g = d.gruppen.find((y) => y.id === was.value.slice(2));
-        return { zeile: { art: 'lager', artikel: null, meta: g.id, bezeichnung: g.bezeichnung, einheit: g.einheit, menge: m, vermerk: vermerk.value.trim() } };
-      }
-      if (bez.value.trim() === '') return { grund: 'Bezeichnung fehlt' };
-      if (einheit.value.trim() === '') return { grund: 'Einheit fehlt' };
-      return { zeile: { art: was.value === 'frei' ? 'frei' : 'lager', artikel: null, meta: null, bezeichnung: bez.value.trim(), einheit: einheit.value.trim(), menge: m, vermerk: vermerk.value.trim() } };
-    }
-    function pruefen() {
-      // Bezeichnung und Einheit eines Artikels kommen vom Lager: die Felder zeigen sie und sind gesperrt
-      const gew = was.value.startsWith('a:') ? artikelVon(was.value.slice(2)) : (was.value.startsWith('m:') ? d.gruppen.find((y) => y.id === was.value.slice(2)) : null);
-      bez.disabled = !frei(); einheit.disabled = !frei();
-      if (gew) { bez.value = gew.bezeichnung; einheit.value = gew.einheit; }
-      wasHinweis.textContent = was.value === 'neu' ? 'Der Artikel wird spätestens beim Bestellen angelegt.' : (was.value === 'frei' ? 'Wird nach der Bestellung von Hand als erhalten gemeldet.' : (was.value.startsWith('m:') ? 'Welcher Artikel der Gruppe bestellt wird, entscheidet der Einkauf.' : ' '));
-      sperren(dazu, neueZeile().grund || null);
-      const leer = wofuer.value.trim() === '' ? 'Wofür fehlt' : (termin.wert() === null ? 'Gewünscht bis: kein gültiges Datum' : null);
-      sperren(dlgTeile.ja, leer);
-      if (anfordernKn) sperren(anfordernKn, leer || (zeilen.length ? null : 'Die Anforderung hat noch keine Position'));
-    }
-    function hinzu() {
-      const n = neueZeile();
-      if (!n.zeile) return;
-      zeilen.push(n.zeile);
-      was.value = ''; bez.value = ''; menge.value = '1'; vermerk.value = ''; einheit.value = 'Stück';
-      zeichneZeilen(); pruefen(); was.focus();
-    }
-    function zeichneZeilen() {
-      tabelle.replaceChildren(zeilen.length ? h('table', { class: 'liste bs-tabelle', id: 'bs-f-tabelle' },
-        h('thead', {}, h('tr', {}, ['Nr.', 'Position', 'Menge', 'Einheit', 'Vermerk', ''].map((t) => h('th', {}, t)))),
-        h('tbody', {}, zeilen.map((z, n) => {
-          const m = h('input', { class: 'bs-kurz bs-f-menge', inputmode: 'decimal', value: mengeText(z.menge), 'aria-label': `Menge: ${z.bezeichnung}`,
-            onchange: () => { const w = mengeLesen(m.value); if (w !== null) z.menge = w; m.value = mengeText(z.menge); } });
-          return h('tr', {}, h('td', {}, String(n + 1)),
-            h('td', {}, z.bezeichnung, z.art === 'frei' ? h('span', { class: 'bs-marke' }, 'nicht fürs Lager') : (z.meta ? h('span', { class: 'bs-marke' }, 'Artikelgruppe: einer davon') : (z.artikel ? null : h('span', { class: 'bs-marke warnung' }, 'noch kein Artikel')))),
-            h('td', {}, m), h('td', {}, z.einheit), h('td', {}, z.vermerk),
-            h('td', {}, knopf('Entfernen', () => { zeilen = zeilen.filter((y) => y !== z); zeichneZeilen(); pruefen(); }, '', { class: 'knopf bs-f-weg', title: 'Die Position aus der Anforderung nehmen' })));
-        }))) : h('p', { class: 'hinweis', id: 'bs-f-leer' }, 'Noch keine Position. Wähle unten, was gebraucht wird, und nimm es mit „Dazu“ auf.'));
-    }
-    const daten = () => ({ wofuer: wofuer.value.trim(), termin: termin.wert() || null,
-      positionen: zeilen.map((z) => ({ art: z.art, menge: z.menge, ...(z.vermerk ? { vermerk: z.vermerk } : {}), ...(z.artikel ? { artikel: z.artikel } : (z.meta ? { meta: z.meta } : { bezeichnung: z.bezeichnung, einheit: z.einheit })) })) });
-    async function speichern(anfordern) {
-      const r = x ? await k.api('PUT', `${basis}/anforderungen/${x.id}`, { json: daten() }) : await k.api('POST', `${basis}/anforderungen`, { json: daten() });
-      let text = x ? 'Anforderung gespeichert' : 'Entwurf gespeichert';
-      if (anfordern) {
-        try { text = `Angefordert als ${(await k.api('POST', `${basis}/anforderungen/${r.id}/anfordern`, { json: {} })).nummer}`; } catch (e) { await laden(r.id); throw e; }
-      }
-      if (vorgabe) gehakt.clear();
-      await laden(r.id);
-      k.melden(text);
-    }
-    const anfordernKn = mitAnfordern ? knopf('Speichern und anfordern', () => dlgTeile.laufen(() => speichern(true)), '', { id: 'bs-f-anfordern', title: 'Speichern und gleich abgeben – die Anforderung bekommt ihre Nummer' }) : null;
-    const dlgTeile = dialog({ id: 'bs-dialog-anforderung', breit: true, titel: x ? `Anforderung bearbeiten: ${x.nummer || 'Entwurf'}` : 'Anforderung neu',
-      text: 'Wofür nennt den Zweck – nie eine Person. Menge und Lieferant legt am Ende der Einkauf fest.',
-      ja: mitAnfordern ? 'Als Entwurf speichern' : 'Speichern', zusatz: anfordernKn ? [anfordernKn] : [], pruefen,
-      felder: [h('div', { class: 'bs-raster' }, rfeld('Wofür', wofuer, 'z. B. „Auffüllen Behandlungsraum 2“', 4), rfeld('Gewünscht bis', termin.el, 'freiwillig', 2)),
-        tabelle,
-        h('fieldset', { class: 'bs-block' }, h('legend', {}, 'Position dazu'),
-          h('div', { class: 'bs-raster' }, rfeld('Was', was, wasHinweis, 6),
-            rfeld('Bezeichnung', bez, '', 2), rfeld('Menge', menge, '', 1), rfeld('Einheit', einheit, '', 1), rfeld('Vermerk', vermerk, 'freiwillig', 1), rwahl(1, dazu)))],
-      senden: () => speichern(false) });
-    for (const el of [was, bez, einheit, menge, vermerk, wofuer, termin.ein]) { el.addEventListener('input', pruefen); el.addEventListener('change', pruefen); }
-    zeichneZeilen(); pruefen();
-    wofuer.focus();
-  }
-
   function vorschlagUebernehmen() {
     const zeilen = d.vorschlag.filter((v) => gehakt.has(vId(v)) && Number(v.vorschlag) > 0).map((v) => ({ art: 'lager', artikel: v.gruppe ? null : v.artikel, meta: v.gruppe ? v.meta : null,
-      bezeichnung: v.bezeichnung, einheit: v.einheit, menge: String(v.gruppe || !artikelVon(v.artikel)?.in_stuecken ? v.vorschlag : Math.ceil(Number(v.vorschlag))), vermerk: '' }));
+      bezeichnung: v.bezeichnung, einheit: v.einheit, menge: String(v.gruppe || !artikelVon(v.artikel)?.in_stuecken ? v.vorschlag : Math.ceil(Number(v.vorschlag))), vermerk: '', aut_idem: v.gruppe,
+      woher: `bis Soll ${mengeText(v.soll ?? v.mindest)}` }));
     anforderungDialog(null, zeilen);
   }
 
@@ -406,104 +317,6 @@ export async function zeigen(b, k) {
     const p = pos();
     grundDialog({ id: 'bs-dialog-streichen', max: 200, titel: `Streichen: ${p.bezeichnung}`, text: 'Die Position wird nicht bestellt. Sie bleibt mit dem Grund in der Anforderung stehen.', ja: 'Streichen',
       senden: async (grund) => { await k.api('POST', `${basis}/positionen/${p.id}/streichen`, { json: { grund } }); await laden(anfId); k.melden(`„${p.bezeichnung}“ gestrichen`); } });
-  }
-
-  /**
-   * Eine Position als bestellt abhaken (BA21, BA23, BA27): erfassen, was dann feststeht. Über die Menge entscheidet der
-   * Einkäufer; der Lieferant ist frei gewählt, der letzte Bezug nur ein Hinweis (BA22, BA29). Für eine Position fürs Lager
-   * steht spätestens jetzt der Artikel fest (BA12): wählen oder hier anlegen.
-   */
-  function bestellenDialog(p) {
-    const lagerPos = p.art === 'lager';
-    const heute = d.heute;
-    const menge = h('input', { id: 'bs-b-menge', inputmode: 'decimal', autocomplete: 'off', value: mengeText(p.menge) });
-    const rest = h('input', { id: 'bs-b-rest', inputmode: 'decimal', autocomplete: 'off' });
-    const vermerk = h('input', { id: 'bs-b-vermerk', maxlength: '200', autocomplete: 'off', placeholder: 'z. B. 2 Packungen zu 50' });
-    const lieferant = h('input', { id: 'bs-b-lieferant', maxlength: '200', autocomplete: 'off', list: 'bs-b-lieferanten', value: merk.lieferant });
-    const lieferanten = h('datalist', { id: 'bs-b-lieferanten' }, d.lieferanten.map((l) => h('option', { value: l })));
-    const nummerDort = h('input', { id: 'bs-b-nummer-dort', maxlength: '200', autocomplete: 'off' });
-    const bestellnummer = h('input', { id: 'bs-b-bestellnummer', maxlength: '100', autocomplete: 'off', value: merk.bestellnummer });
-    const am = datumFeld({ id: 'bs-b-am', value: merk.bestellt_am || heute });
-    const termin = datumFeld({ id: 'bs-b-termin', value: merk.liefertermin || '' });
-    const preis = h('input', { id: 'bs-b-preis', inputmode: 'decimal', autocomplete: 'off' });
-    const mengeHinweis = h('span', { id: 'bs-b-menge-hinweis' }, ' ');
-    const bezugHinweis = h('span', { id: 'bs-b-bezug' }, ' ');
-    const gtinHinweis = h('span', { id: 'bs-b-gtin-hinweis' }, ' ');
-    const nummerHinweis = h('span', { id: 'bs-b-nummer-hinweis' }, 'des Shops; freiwillig');
-    // Artikel: bei einer Gruppe einer ihrer Artikel, sonst jeder – oder neu anlegen
-    const kandidaten = p.meta ? d.artikel.filter((a) => a.meta_artikel === p.meta) : d.artikel;
-    const artikel = lagerPos ? h('select', { id: 'bs-b-artikel' }, h('option', { value: '' }, '– wählen –'), p.meta ? null : h('option', { value: 'neu' }, 'Neuen Artikel anlegen (Angaben unten)'),
-      kandidaten.map((a) => h('option', { value: a.id }, a.bezeichnung + (a.nummer ? ` (${a.nummer})` : '')))) : null;
-    if (artikel) artikel.value = p.artikel && kandidaten.some((a) => a.id === p.artikel) ? p.artikel : (p.artikel || p.meta ? '' : 'neu');
-    const gtin = h('input', { id: 'bs-b-gtin', inputmode: 'numeric', maxlength: '14', autocomplete: 'off' });
-    const n = { bez: h('input', { id: 'bs-n-bezeichnung', maxlength: '200', autocomplete: 'off', value: p.artikel || p.meta ? '' : p.bezeichnung }), nummer: h('input', { id: 'bs-n-nummer', maxlength: '40', autocomplete: 'off' }),
-      art: h('select', { id: 'bs-n-art' }, ARTEN.map(([w, t]) => h('option', { value: w }, t))), einheit: h('input', { id: 'bs-n-einheit', maxlength: '20', autocomplete: 'off', value: p.artikel || p.meta ? 'Stück' : p.einheit }),
-      charge: h('input', { type: 'checkbox', id: 'bs-n-charge' }), serie: h('input', { type: 'checkbox', id: 'bs-n-serie' }), stuecke: h('input', { type: 'checkbox', id: 'bs-n-stuecke', checked: true }),
-      verfall: h('input', { type: 'checkbox', id: 'bs-n-verfall' }) };
-    const neu = () => artikel?.value === 'neu';
-    const gewaehlt = () => (artikel && artikel.value && artikel.value !== 'neu' ? artikelVon(artikel.value) : null);
-
-    function pruefen() {
-      const a = gewaehlt();
-      const einheit = neu() ? (n.einheit.value.trim() || p.einheit) : (a ? a.einheit : p.einheit);
-      const stueck = neu() ? n.stuecke.checked : Boolean(a?.in_stuecken);
-      for (const el of [n.bez, n.nummer, n.art, n.einheit, n.charge, n.serie, n.stuecke, n.verfall]) el.disabled = !neu();
-      if (neu() && n.serie.checked) { n.stuecke.checked = true; n.stuecke.disabled = true; }
-      // GTIN: am neuen Artikel frei; am vorhandenen nur, wo keine steht (BA12)
-      gtin.disabled = !lagerPos || (!neu() && (!a || Boolean(a.gtin)));
-      if (a?.gtin) gtin.value = a.gtin; else if (gtin.disabled) gtin.value = '';
-      gtinHinweis.textContent = !lagerPos ? ' ' : (a?.gtin ? 'steht am Artikel' : (a || neu() ? 'unter dem Strichcode der Packung; freiwillig' : ' '));
-      const bz = a && d.bezug[a.id];
-      bezugHinweis.textContent = bz ? `Zuletzt bestellt am ${datumText(bz.am)} bei ${bz.lieferant}${bz.lieferant_nummer ? `, Art.-Nr. dort ${bz.lieferant_nummer}` : ''}${bz.preis ? ` – ${preisText(bz.preis)} je ${a.einheit}` : ''}. Nur ein Hinweis.` : ' ';
-      // Die stehen gebliebene Bestellnummer wird nie still geleert (SA6) – der Hinweis sagt, woher sie stammt
-      nummerHinweis.textContent = merk.bestellnummer && bestellnummer.value === merk.bestellnummer && lieferant.value.trim() !== merk.lieferant ? `steht noch von der Bestellung bei ${merk.lieferant}` : 'des Shops; freiwillig';
-      const m = mengeLesen(menge.value);
-      const r = rest.value.trim() === '' ? '' : mengeLesen(rest.value);
-      mengeHinweis.textContent = m !== null && Number(m) !== Number(p.menge) ? `${mengeText(m)} statt ${mengeText(p.menge)} ${einheit} angefordert` : `angefordert: ${mengeText(p.menge)} ${einheit}`;
-      const g = gtin.value.trim();
-      const grund = (lagerPos && artikel.value === '' ? (p.meta ? 'Wähle den Artikel der Gruppe, der bestellt wird' : 'Wähle den Artikel oder lege ihn an') : null)
-        || (neu() && n.bez.value.trim() === '' ? 'Neuer Artikel: Bezeichnung fehlt' : null) || (neu() && n.einheit.value.trim() === '' ? 'Neuer Artikel: Einheit fehlt' : null)
-        || (neu() && n.verfall.checked && !n.charge.checked && !n.serie.checked ? 'Ein Verfallsdatum gehört zu einer Charge oder einem Stück' : null)
-        || (!gtin.disabled && g !== '' && !/^\d{8,14}$/.test(g) ? `GTIN: 8 bis 14 Ziffern erwartet – ${/^\d*$/.test(g) ? `es sind ${g.length}` : 'nur Ziffern'}` : null)
-        || (m === null ? 'Menge größer als null erwartet' : null) || (stueck && !Number.isInteger(Number(m)) ? 'Der Artikel wird in Stücken gezählt: ganze Zahl erwartet' : null)
-        || (r === null ? 'Rest: Menge größer als null erwartet – oder leer lassen' : null) || (stueck && r && !Number.isInteger(Number(r)) ? 'Rest: ganze Zahl erwartet' : null)
-        || (lieferant.value.trim() === '' ? 'Lieferant fehlt' : null)
-        || (!am.wert() ? 'Bestellt am: Datum fehlt oder ist ungültig' : (am.wert() > heute ? 'Das Bestelldatum liegt nicht in der Zukunft' : null))
-        || (termin.wert() === null ? 'Liefertermin: kein gültiges Datum' : null) || (preisLesen(preis.value) === null ? 'Preis: Betrag mit höchstens vier Nachkommastellen erwartet' : null);
-      // was falsch ist, steht im Dialog – was nur noch fehlt, nennt der gesperrte Knopf (F213)
-      t.fehler.textContent = grund && !/fehlt$|^Wähle/.test(grund) ? grund : ' ';
-      sperren(t.ja, grund);
-    }
-    const t = dialog({ id: 'bs-dialog-bestellen', breit: true, titel: `Als bestellt abhaken: ${p.bezeichnung}`, ja: 'Bestellt', pruefen,
-      text: lagerPos ? 'Erfasse, was im Shop bestellt wurde. Lieferant, Bestellnummer und Termine bleiben für die nächste Position stehen.' : 'Nicht fürs Lager: Nach der Lieferung wird die Position von Hand als erhalten gemeldet.',
-      felder: [lieferanten,
-        lagerPos ? h('div', { class: 'bs-raster' }, rfeld('Artikel', artikel, bezugHinweis, 4), rfeld('GTIN', gtin, gtinHinweis, 2)) : null,
-        lagerPos ? h('fieldset', { class: 'bs-block', id: 'bs-n-block' }, h('legend', {}, 'Neuer Artikel'),
-          h('div', { class: 'bs-raster' }, rfeld('Bezeichnung', n.bez, '', 3), rfeld('Artikelnummer', n.nummer, 'freiwillig', 1), rfeld('Art', n.art, '', 1), rfeld('Lagereinheit', n.einheit, '', 1),
-            rwahl(6, h('label', { class: 'feld-wahl' }, n.charge, 'hat Charge'), h('label', { class: 'feld-wahl' }, n.serie, 'hat Seriennummer'), h('label', { class: 'feld-wahl' }, n.stuecke, 'wird in Stücken gezählt'),
-              h('label', { class: 'feld-wahl' }, n.verfall, 'Verfallsdatum ist Pflicht')))) : null,
-        h('div', { class: 'bs-raster' }, rfeld('Menge bestellt', menge, mengeHinweis, 2), rfeld('Rest bleibt offen', rest, 'leer: Die Position ist mit dem Haken erledigt', 2), rfeld('Vermerk', vermerk, 'freiwillig', 2),
-          rfeld('Lieferant', lieferant, 'Shop oder Händler', 2), rfeld('Artikelnummer dort', nummerDort, 'freiwillig', 2), rfeld('Bestellnummer', bestellnummer, nummerHinweis, 2),
-          rfeld('Bestellt am', am.el, '', 2), rfeld('Liefertermin', termin.el, 'zugesagt; freiwillig', 2), rfeld('Preis je Einheit', preis, 'in €; freiwillig', 2))],
-      senden: async () => {
-        const a = gewaehlt();
-        const g = gtin.value.trim();
-        const daten = { menge: mengeLesen(menge.value), lieferant: lieferant.value.trim(), bestellt_am: am.wert(),
-          ...(nummerDort.value.trim() ? { lieferant_nummer: nummerDort.value.trim() } : {}), ...(bestellnummer.value.trim() ? { bestellnummer: bestellnummer.value.trim() } : {}),
-          ...(vermerk.value.trim() ? { vermerk: vermerk.value.trim() } : {}), ...(termin.wert() ? { liefertermin: termin.wert() } : {}), ...(preisLesen(preis.value) ? { preis: preisLesen(preis.value) } : {}),
-          ...(rest.value.trim() ? { rest: mengeLesen(rest.value) } : {}),
-          ...(neu() ? { neuer_artikel: { bezeichnung: n.bez.value.trim(), nummer: n.nummer.value.trim() || null, art: n.art.value, einheit: n.einheit.value.trim(), hat_charge: n.charge.checked, hat_serie: n.serie.checked,
-            in_stuecken: n.stuecke.checked, verfall_pflicht: n.verfall.checked, gtin: g || null } } : {}),
-          ...(a && a.id !== p.artikel ? { artikel: a.id } : {}), ...(a && !a.gtin && g ? { gtin: g } : {}) };
-        await k.api('POST', `${basis}/positionen/${p.id}/bestellen`, { json: daten });
-        Object.assign(merk, { lieferant: daten.lieferant, bestellnummer: daten.bestellnummer || '', bestellt_am: daten.bestellt_am === heute ? '' : daten.bestellt_am, liefertermin: daten.liefertermin || '' });
-        posId = null;
-        await laden(anfId);
-        k.melden(`„${neu() ? daten.neuer_artikel.bezeichnung : (a ? a.bezeichnung : p.bezeichnung)}“ ist bestellt${neu() ? ' – der Artikel ist im Lager angelegt' : ''}`);
-      } });
-    for (const el of [artikel, gtin, menge, rest, lieferant, preis, am.ein, termin.ein, ...Object.values(n)].filter(Boolean)) { el.addEventListener('input', pruefen); el.addEventListener('change', pruefen); }
-    pruefen();
-    (lagerPos && artikel.value === '' ? artikel : menge).focus();
   }
 
   /** Den Eingang von Hand melden (BA16): ganz oder in Teilmengen; „es kommt nichts mehr“ schließt mit weniger ab. */

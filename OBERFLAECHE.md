@@ -349,6 +349,7 @@ bitte für jede Spalte.“** Damit ist TF1 anders entschieden als vorgeschlagen 
 | TF7 | **Verhältnis zur Suche über der Liste** (z. B. „Artikel, Nummer oder Charge – oder Packung scannen“): Sie bleibt; sie sucht über mehrere Spalten und liest gescannte Codes. Der Textfilter gilt für genau eine Spalte. |
 | TF8 | **Ein Baustein, alle Tabellen:** gebaut in `tabellenfilter.js`; jede Tabelle, die ihn mit `{id}` nutzt, bekommt die Zeile ohne eigenen Code. Tabellen in Dialogen ebenso (LAGER.md Abschnitt 18). |
 | TF9 | **Druck und CSV:** Gedruckt wird, was zu sehen ist; die Zeile mit den Feldern wird nicht gedruckt. CSV enthält weiter alle Zeilen (O5). |
+| TF10 | **Treffer zeigen (F231, gebaut mit 0.7.99):** Der getippte Text ist dort hervorgehoben, wo er steht – im Text als Markierung, an Eingabefeldern als Hintergrund. Der Baustein liefert dafür `suchworte()`, `fundstelle(text)` und `hervorheben(wurzel)`; die Seite ruft `hervorheben` nach dem Zeichnen. **Unterzeilen:** Liegt der Treffer in einer Unterzeile (Artikel einer Artikelgruppe im Bestand, Zwischenzeile einer Position), ist sie aufgeklappt, solange der Filter gilt; ohne Filter steht sie wieder, wie der Nutzer sie gestellt hat – der Filter merkt sich nichts und stellt nichts um (F106). |
 
 Stand: aufgenommen, nicht gebaut (AGENTS.md P55).
 

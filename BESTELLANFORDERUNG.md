@@ -1,4 +1,4 @@
-# BESTELLANFORDERUNG.md – Aus „Nachbestellen“ wird eine Bestellanforderung (Stufe 1 gebaut mit 0.7.98)
+# BESTELLANFORDERUNG.md – Aus „Nachbestellen“ wird eine Bestellanforderung (Stufe 1 gebaut mit 0.7.98, Grid mit 0.7.99)
 
 Stand: 2026-11-25. Bezug: LAGER.md (Stufe 2: Nachbestellliste, Y14–Y19; Rollen RL1–RL6; Abschnitt 17 Artikelgruppen),
 STUECKLISTE.md 12 (Teile eines Stücks, „unvollständig“), ARTIKELEIGENSCHAFTEN.md 3.9 (Beschaffen), FAKTURA.md,
@@ -588,3 +588,55 @@ scannt die GTIN, drückt „Stammdaten suchen“, sieht den Vorschlag mit Quelle
 **Reihenfolge („wir planen … später“):** Jetzt wird die Schicht mitgeplant – Lager, Beschaffung und Wareneingang bekommen
 die Anschlussstelle (den Knopf, gesperrt mit Grund). Die Adapter selbst kommen später, jeder als eigener Schritt.
 
+## 15. Gebaut mit 0.7.99 (F234): Anforderung und Beschaffung als Grid, Treffer im Listenbaustein
+
+Auftrag des Verantwortlichen am 2026-11-30, 14:26: „dann bau“. Gebaut ist der erste der angekündigten Schritte – die
+Abschnitte 11 und 13 und die Trefferanzeige (13.8, 13.9). **Noch nicht gebaut:** Abschnitt 12 (Wareneingangskontrolle) und
+Abschnitt 14 (Stammdatenquelle); sie folgen als eigene Schritte.
+
+### 15.1 Was gebaut ist
+
+- **Dialog „Anforderung“** (`anforderung.js`): Grid der Positionen nach FG1–FG12, FG15–FG19, FG28–FG37, FG39–FG41. Ersetzt die
+  Auswahlliste „Was“ und „Position dazu“ aus 0.7.98 (FG13).
+- **Dialog „Beschaffung“** nach FG21–FG27: ersetzt „Als bestellt abhaken …“ je Position. Schnittstelle
+  `POST /beschaffung/anforderungen/{id}/beschaffung` mit `{positionen: [{id, …}]}` – alles oder nichts.
+- **Daten** (Migration `0002_grid.sql`): an der Position `aut_idem`, `termin`, `hersteller`, `hersteller_nummer`, `link`; die Art
+  `offen` (FG11, FG14). Im Protokoll stehen weiter weder Hersteller noch Link.
+- **Vorgaben** für die Menge (FG17, FG25) liefert `GET /beschaffung` je Artikel und Artikelgruppe.
+- **Listenbaustein** (`tabellenfilter.js`, FG42, FG43; OBERFLAECHE.md TF10): `suchworte()`, `fundstelle()`, `hervorheben()` – genutzt
+  in beiden Grids und im Bestand.
+
+### 15.2 Festlegungen aus der Umsetzung – zu bestätigen
+
+| # | Festlegung |
+|---|---|
+| GB1 | **Ein Vorschlag wird nur nach ausdrücklicher Wahl angenommen:** Pfeil runter und Enter, oder ein Klick. Kein Vorschlag ist vorgewählt – wer „Handschuhe“ tippt und Enter drückt, behält seinen Text und landet in der nächsten Zeile. Das weicht von „bei Enter werden die Werte übernommen“ (13.4) ab und folgt SA6: Was getippt ist, ändert sich nie von selbst. **Ausnahme:** Trifft die Eingabe eine GTIN oder Artikelnummer genau (gescannt), ist dieser Artikel vorgewählt und Enter nimmt ihn. |
+| GB2 | Vorschläge ab zwei Zeichen, höchstens acht; gesucht wird in Bezeichnung, Artikelnummer, GTIN und bei Gruppen in der Aufgabe. Eine Gruppe steht auch dann oben, wenn nur einer ihrer Artikel passt (FG18). |
+| GB3 | **„Bis zum Sollbestand“ gilt, wenn der Artikel unter Mindestbestand liegt** – dieselbe Regel wie der Vorschlag aus dem Bestand. Liegt er zwischen Mindest- und Sollbestand, kommt die Menge der vorherigen Anforderung. „Vorherige Anforderung“ ist die letzte angeforderte oder freigegebene – kein Entwurf, keine abgelehnte, keine zurückgezogene; abgeteilte Reste zählen nicht. |
+| GB4 | **Aus der vorherigen Anforderung kommt nur mit, was die Zeile noch nicht trägt** (Vermerk, Hersteller, Herstellernummer, Link) – Getipptes wird nicht überschrieben. |
+| GB5 | **Einfügen aus der Zwischenablage:** je Zeile eine Position, mit Tabulator getrennt Bezeichnung, Menge, Einheit, Vermerk – so, wie eine Tabellenkalkulation kopiert. Einzeiliger Text ohne Tabulator wird normal eingefügt. |
+| GB6 | „Gewünscht bis“ in der Zeile ist ein Textfeld mit verkürzter Eingabe (`3112` → 31.12.), ohne Kalenderknopf – der Platz in der Zelle. |
+| GB7 | **„lösen“** an einer Zeile mit Artikel oder Gruppe macht sie wieder frei (Bezeichnung und Einheit bleiben als Text stehen). |
+| GB8 | **In der Beschaffung ist der Haken immer setzbar** (anders als FG22): Er füllt die leeren Zellen aus dem Warenkorb; was dann noch fehlt, steht mit der Zeilennummer in der festen Zeile und sperrt das Speichern. Ein gesperrter Haken hätte den Grund nur als Tooltip gezeigt. |
+| GB9 | **Der Warenkorb** (Lieferant, Bestellnummer, Bestelldatum, Liefertermin) ersetzt „für die markierten Zeilen gemeinsam setzen“: Er gilt für die Zeilen, die danach abgehakt werden, überschreibt nichts Ausgefülltes und bleibt stehen, bis die Seite neu lädt (BA23). |
+| GB10 | **Hersteller, Herstellernummer und Link ändert der Einkauf mit dem Abhaken der Zeile** – nicht unabhängig davon und nicht mehr an einer bestellten Position. |
+| GB11 | **Rest abteilen** ist die Spalte „Rest offen“. **Streichen** und **Haken zurücknehmen** bleiben Knöpfe unten an der Anforderung, nicht im Dialog – dort würden sie ungespeicherte Eingaben anderer Zeilen verlieren. |
+| GB12 | **Ein neuer Artikel** wird in einem kleinen Dialog aus der Zeile erfasst (Auswahl „Neuen Artikel anlegen …“) und entsteht erst mit dem Speichern der Beschaffung – schlägt eine andere Zeile fehl, entsteht auch er nicht. Die **GTIN** eines vorhandenen Artikels ohne GTIN wird in der Zwischenzeile ergänzt. |
+| GB13 | **Ohne Lager** wird „offen“ beim Speichern zu „nicht fürs Lager“ (FG10); die Spalten „Artikel“ und „Fürs Lager“ fehlen. |
+| GB14 | **Maße:** Die Dialoge sind fast fensterbreit, das Grid hat eine feste Höhe (44 % der Fensterhöhe) und rollt in sich. Die Beschaffung hat neunzehn Spalten und rollt auf schmalen Bildschirmen waagerecht; die Spalten sind verschiebbar. |
+| GB15 | **Hervorheben:** im Text als Markierung, in Eingabefeldern als farbiger Hintergrund (in einem Feld lässt sich ein Teil des Texts nicht markieren). Hervorgehoben wird jedes getippte Wort aus allen Spalten, überall, wo es steht (FG41). |
+
+### 15.3 Nicht gebaut
+
+- Abschnitt 12 (Wareneingangskontrolle, Zugang aus der Bestellung, Protokoll) und Abschnitt 14 (Stammdatenquelle mit
+  Adaptern, Knopf „Stammdaten suchen“).
+- Geschätzter Preis je Position (13.3, unbeantwortet); Drucken und CSV; Kachel auf der Übersicht.
+- Hersteller und Herstellernummer am Artikel des Lagers (FG38) – sie bleiben an der Position.
+
+### 15.4 Geprüft
+
+`php tests/lauf.php Beschaffung` (184 Prüfungen, darunter das Grid: offene Art, aut idem, Zwischenzeile, Vorgaben, Abhaken
+in einem Zug – alles oder nichts), `node tests/browser/beschaffung.mjs` (69: Ausfüllen, Vorschläge, Zwischenzeile, Einfügen,
+Filter mit Treffer in der Zwischenzeile, Beschaffung mit Warenkorb, Artikelanlage und Rest, Treffer in der Artikelgruppe
+im Bestand), `node tests/browser/lager.mjs` (153). Nicht geprüft: PHP 8.5, PostgreSQL 19, das Update eines Bestands mit
+Anforderungen aus 0.7.98 auf der VM, schmale Bildschirme.

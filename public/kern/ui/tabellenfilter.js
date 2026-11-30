@@ -16,7 +16,11 @@ const LEER = '(leer)';
  *   suchtext: worin der Textfilter sucht, wenn das mehr ist als der angezeigte Wert (z. B. eine Gruppe mit ihren Artikeln).
  * o: {id} – Merkname der Tabelle. Mit ihm sind die Spalten verschiebbar (Breite und Reihenfolge, F146); dann braucht
  *   jede Spalte eine id, und die Seite zeichnet ihre Zellen in der Reihenfolge von spalten().
- * Liefert {kopf, spalten(), anwenden(zeilen), setzeZeilen(zeilen), aktiv(), aufheben(), entfernen()}.
+ * Liefert {kopf, spalten(), anwenden(zeilen), setzeZeilen(zeilen), aktiv(), aufheben(), entfernen(), suchworte(), fundstelle(text),
+ *   hervorheben(wurzel)}.
+ * Treffer zeigen (F231): hervorheben(wurzel) markiert nach dem Zeichnen jeden getippten Text dort, wo er steht – in Text mit
+ *   <mark class="sp-treffer">, an Eingabefeldern mit der Klasse sp-treffer. fundstelle(text) sagt, ob ein Text einen der getippten
+ *   Begriffe enthält: Damit klappt eine Seite die Unterzeile auf, in der der Treffer liegt, solange der Filter gilt – und nur so lange.
  */
 export function tabellenfilter(spalten, beiAenderung, o = {}) {
   const merkname = o.id ? `kumero.tabelle.${o.id}` : null;
@@ -144,6 +148,7 @@ export function tabellenfilter(spalten, beiAenderung, o = {}) {
   const stand = (id) => filter.get(id) || { ein: new Set(), aus: new Set() };
   const tippfilter = new Map();      // Spalte → getippter Text (TF2); gilt, solange die Seite offen ist (TF6)
   const getippt = (id) => (tippfilter.get(id) || '').trim().toLowerCase();
+  const suchworte = () => [...new Set(spalten.flatMap((s) => getippt(s.id).split(/\s+/).filter(Boolean)))].sort((a, b) => b.length - a.length);
   const gefiltert = (id) => { const f = filter.get(id); return (!!f && (f.ein.size > 0 || f.aus.size > 0)) || getippt(id) !== ''; };
   /** TF2: Alle getippten Wörter kommen im Wert vor – ohne Rücksicht auf Groß- und Kleinschreibung, ohne Muster */
   const trifft = (s, z, q) => { const w = String((s.suchtext ? s.suchtext(z) : s.wert(z)) ?? '').toLowerCase(); return q.split(/\s+/).every((wort) => w.includes(wort)); };
@@ -249,6 +254,28 @@ export function tabellenfilter(spalten, beiAenderung, o = {}) {
         });
       }
       return erg;
+    },
+    /** Alle getippten Wörter über alle Spalten, klein geschrieben, die längsten zuerst. */
+    suchworte,
+    fundstelle: (t) => { const w = String(t ?? '').toLowerCase(); return w !== '' && suchworte().some((q) => w.includes(q)); },
+    hervorheben: (wurzel) => {
+      const worte = suchworte();
+      if (!wurzel || worte.length === 0) return;
+      const texte = [];
+      const gang = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest('thead, mark, button, select, option, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      while (gang.nextNode()) texte.push(gang.currentNode);
+      for (const n of texte) {
+        const klein = n.data.toLowerCase();
+        const stellen = [];
+        for (const q of worte) { let i = klein.indexOf(q); while (i >= 0) { if (!stellen.some(([a, e]) => i < e && i + q.length > a)) stellen.push([i, i + q.length]); i = klein.indexOf(q, i + q.length); } }
+        if (stellen.length === 0) continue;
+        stellen.sort((x, y) => x[0] - y[0]);
+        const teile = []; let ab = 0;
+        for (const [a, e] of stellen) { if (a > ab) teile.push(n.data.slice(ab, a)); teile.push(h('mark', { class: 'sp-treffer' }, n.data.slice(a, e))); ab = e; }
+        if (ab < n.data.length) teile.push(n.data.slice(ab));
+        n.replaceWith(...teile);
+      }
+      wurzel.querySelectorAll('tbody input:not([type=checkbox]), tbody textarea').forEach((el) => el.classList.toggle('sp-treffer', worte.some((q) => el.value.toLowerCase().includes(q))));
     },
     aktiv: () => spalten.some((s) => gefiltert(s.id)),
     aufheben: () => { filter.clear(); tippfilter.clear(); zeichnen(); beiAenderung(); },

@@ -28,6 +28,7 @@ final class Modul implements RoutenAnbieter
             $m('uebernehmen', 'POST', '/anforderungen/{id}/uebernehmen', $w->uebernehmen(...)),
             $m('freigeben', 'POST', '/anforderungen/{id}/freigeben', $w->freigeben(...), 'beschaffung.bedarf.freigeben'),
             $m('ablehnen', 'POST', '/anforderungen/{id}/ablehnen', $w->ablehnen(...), 'beschaffung.bedarf.freigeben'),
+            $m('beschaffung', 'POST', '/anforderungen/{id}/beschaffung', $w->beschaffung(...), 'beschaffung.bedarf.bestellen'),   // mehrere Positionen in einem Zug (FG22)
             $m('bestellen', 'POST', '/positionen/{id}/bestellen', $w->bestellen(...), 'beschaffung.bedarf.bestellen'),
             $m('zuruecknehmen', 'POST', '/positionen/{id}/zuruecknehmen', $w->zuruecknehmen(...), 'beschaffung.bedarf.bestellen'),
             $m('streichen', 'POST', '/positionen/{id}/streichen', $w->streichen(...), 'beschaffung.bedarf.bestellen'),

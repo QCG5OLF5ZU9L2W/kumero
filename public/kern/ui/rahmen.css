@@ -307,3 +307,6 @@ html.testbuch .kopf { box-shadow: inset 0 -4px 0 #e0b44a; }
   @page { margin: 12mm 10mm 14mm; }
   .teilung, .teilung > .teil-oben, .teilung > .teil-unten { display: block !important; height: auto !important; overflow: visible !important; border: 0; }
 }
+/* Treffer des getippten Filters dort, wo er steht (F231) */
+mark.sp-treffer { background: #ffe58a; color: inherit; padding: 0 .05em; border-radius: 2px; }
+input.sp-treffer, textarea.sp-treffer { background: #fff6cf; }

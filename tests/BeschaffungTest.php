@@ -32,7 +32,7 @@ final class BeschaffungTest extends Rahmen
 
     public function vorher(): void
     {
-        $this->u = new Umgebung(['kumero_einkaufpraxis', 'kumero_ohnelager']);
+        $this->u = new Umgebung(['kumero_einkaufpraxis', 'kumero_ohnelager', 'kumero_gridpraxis']);
         $this->u->aufbauen();
     }
 
@@ -267,5 +267,93 @@ final class BeschaffungTest extends Rahmen
         $this->status(200, $this->http('POST', "$b/positionen/$pos/erhalten", ['menge' => '1']), 'erhalten');
         $s = $this->status(200, $this->http('GET', $b), 'Stand');
         $this->gleich(['erledigt', '99.00'], [$s['anforderungen'][0]['stand'], $s['anforderungen'][0]['positionen'][0]['preis']], 'erledigt, mit Preis');
+    }
+
+    /**
+     * Das Grid (BESTELLANFORDERUNG.md Abschnitt 13, F234): Anforderung ohne Artikel, „fürs Lager“ offen, aut idem, Termin je
+     * Position, Zwischenzeile mit Hersteller, Herstellernummer und Link; Vorgaben für die Menge (erst bis Sollbestand, sonst
+     * vorherige Anforderung); mehrere Positionen in einem Zug abhaken – alles oder nichts.
+     */
+    public function testGrid(): void
+    {
+        $p = '/m/gridpraxis/b/haupt/api/v1';
+        $b = "$p/beschaffung";
+        $db = 'kumero_gridpraxis__haupt';
+        $wert = fn (string $sql) => trim(explode("\n", $this->u->psql($db, $sql))[2] ?? '');
+        $this->mandantAnlegen('gridpraxis', 'Gridpraxis');
+        foreach (['lager', 'beschaffung'] as $modul) {
+            $this->u->cli(['command' => 'modul:aktivieren', 'modul' => $modul, 'mandant' => 'gridpraxis']);
+        }
+        [, $pk] = $this->nutzer('gridpraxis', 'Vera', 'Verantwortlich', ['Verantwortlicher']);
+        $this->anmelden($pk);
+        $hand = $this->status(201, $this->http('POST', "$p/lager/artikel", ['bezeichnung' => 'Musterhandschuh [TESTDATEN]', 'art' => 'verbrauch', 'einheit' => 'Stück',
+            'hat_charge' => false, 'hat_serie' => false, 'in_stuecken' => true, 'mindest' => '10', 'soll' => '20']), 'Artikel unter Mindestbestand')['id'];
+        $kanuele = $this->status(201, $this->http('POST', "$p/lager/artikel", ['bezeichnung' => 'Musterkanüle [TESTDATEN]', 'art' => 'verbrauch', 'einheit' => 'Stück', 'fuehrung' => 'ohne']), 'Artikel ohne Mindestbestand')['id'];
+        $gruppe = $this->status(201, $this->http('POST', "$p/lager/meta", ['bezeichnung' => 'Mustertupfer [TESTDATEN]', 'aufgabe' => 'Tupfen im Test', 'einheit' => 'Stück']), 'Artikelgruppe')['id'];
+        $tupfer = $this->status(201, $this->http('POST', "$p/lager/artikel", ['bezeichnung' => 'Mustertupfer klein [TESTDATEN]', 'art' => 'verbrauch', 'einheit' => 'Stück', 'fuehrung' => 'ohne']), 'Artikel der Gruppe')['id'];
+        $this->status(200, $this->http('POST', "$p/lager/artikel/$tupfer/meta", ['meta' => $gruppe]), 'in die Gruppe');
+
+        // Vorgaben: unter Mindestbestand → bis Sollbestand; sonst nichts, solange es keine frühere Anforderung gibt
+        $s = $this->status(200, $this->http('GET', $b), 'Stand');
+        $this->gleich(["a:$hand" => ['20', 'soll', '20']], array_map(fn ($v) => [$v['menge'], $v['woher'], $v['ziel'] ?? null], $s['vorgaben']), 'Vorgabe: bis Sollbestand');
+
+        // ungültige Angaben der neuen Felder
+        $f = $this->status(400, $this->http('POST', "$b/anforderungen", ['wofuer' => 'Mustertest [TESTDATEN]', 'positionen' => [
+            ['art' => 'offen', 'bezeichnung' => 'A [TESTDATEN]', 'einheit' => 'Stück', 'menge' => '1', 'link' => 'shop.example/a', 'termin' => '31.12.2026', 'aut_idem' => 'ja'],
+            ['art' => 'offen', 'artikel' => $hand, 'menge' => '1'], ['art' => 'unbekannt', 'menge' => '1']]]), 'ungültig');
+        $this->gleich(['positionen[0].termin', 'positionen[0].link', 'positionen[0].aut_idem', 'positionen[1].artikel', 'positionen[2].art'], array_column($f['fehler'], 'feld'), 'Fehler je Feld');
+
+        // eine Anforderung ganz ohne Artikel (FG1) – und Zeilen mit Artikel, Gruppe, Zwischenzeile
+        $pos = [['art' => 'offen', 'bezeichnung' => 'Musterteil [TESTDATEN]', 'einheit' => 'Stück', 'menge' => '5', 'aut_idem' => true, 'termin' => '2027-01-15',
+                 'hersteller' => 'Musterwerk [TESTDATEN]', 'hersteller_nummer' => 'MW-77', 'link' => 'https://shop.example/teil', 'vermerk' => 'eilt'],
+                ['art' => 'offen', 'bezeichnung' => 'Musterwartung [TESTDATEN]', 'einheit' => 'Stück', 'menge' => '1'],
+                ['art' => 'lager', 'meta' => $gruppe, 'menge' => '100', 'aut_idem' => false],
+                ['art' => 'lager', 'artikel' => $kanuele, 'menge' => '30', 'hersteller' => 'Musternadel [TESTDATEN]'],
+                ['art' => 'lager', 'artikel' => $hand, 'menge' => '12']];
+        $id = $this->status(201, $this->http('POST', "$b/anforderungen", ['wofuer' => 'Mustertest [TESTDATEN]', 'termin' => '2027-02-01', 'positionen' => $pos]), 'Anforderung')['id'];
+        $this->status(200, $this->http('POST', "$b/anforderungen/$id/anfordern"), 'anfordern – „fürs Lager“ darf offen bleiben (FG11)');
+        $s = $this->status(200, $this->http('GET', $b), 'Stand');
+        $x = $s['anforderungen'][0];
+        $this->gleich([['offen', true, '2027-01-15', 'Musterwerk [TESTDATEN]', 'MW-77', 'https://shop.example/teil'], ['offen', false, null, null, null, null], ['lager', true, null, null, null, null]],
+            array_map(fn ($q) => [$q['art'], $q['aut_idem'], $q['termin'], $q['hersteller'], $q['hersteller_nummer'], $q['link']], array_slice($x['positionen'], 0, 3)), 'Positionen: offen, aut idem, Termin, Zwischenzeile; Gruppe immer aut idem');
+        [$p1, $p2, $p3, $p4, $p5] = array_column($x['positionen'], 'id');
+        // Vorgaben danach: unter Mindestbestand weiter bis Soll (abzüglich des Angeforderten), sonst die vorherige Anforderung – mit ihrer Zwischenzeile
+        $v = $s['vorgaben'];
+        $this->gleich([['8', 'soll'], ['30', 'banf', 'Musternadel [TESTDATEN]'], ['100', 'banf', null]],
+            [[$v["a:$hand"]['menge'], $v["a:$hand"]['woher']], [$v["a:$kanuele"]['menge'], $v["a:$kanuele"]['woher'], $v["a:$kanuele"]['hersteller']], [$v["m:$gruppe"]['menge'], $v["m:$gruppe"]['woher'], $v["m:$gruppe"]['hersteller']]],
+            'Vorgaben: erst Sollbestand, sonst vorherige Anforderung');
+        $this->status(204, $this->http('POST', "$b/anforderungen/$id/freigeben"), 'freigeben');
+
+        // einzeln: Eine offene Position braucht die Entscheidung
+        $this->status(400, $this->http('POST', "$b/positionen/$p2/bestellen", ['menge' => '1', 'lieferant' => 'Musterdienst [TESTDATEN]']), 'offen: Entscheidung fehlt');
+        $this->status(400, $this->http('POST', "$b/positionen/$p5/bestellen", ['menge' => '12', 'lieferant' => 'Mustershop [TESTDATEN]', 'art' => 'frei']), 'steht schon fest');
+
+        // in einem Zug – alles oder nichts: Der Fehler in der dritten Zeile lässt auch die anderen offen, und kein Artikel entsteht
+        $neu = ['bezeichnung' => 'Musterteil A [TESTDATEN]', 'art' => 'sonstiges', 'einheit' => 'Stück', 'hat_charge' => false, 'hat_serie' => true, 'in_stuecken' => true];
+        $zug = [['id' => $p1, 'art' => 'lager', 'neuer_artikel' => $neu, 'menge' => '4', 'rest' => '1', 'lieferant' => 'Mustershop [TESTDATEN]', 'bestellnummer' => 'B-1', 'preis' => '2.50',
+                 'hersteller' => 'Musterwerk [TESTDATEN]', 'hersteller_nummer' => 'MW-78', 'link' => null],
+                ['id' => $p2, 'art' => 'frei', 'menge' => '1', 'lieferant' => 'Musterdienst [TESTDATEN]'],
+                ['id' => $p3, 'menge' => '120', 'lieferant' => 'Mustershop [TESTDATEN]', 'artikel' => $kanuele]];
+        $f = $this->status(400, $this->http('POST', "$b/anforderungen/$id/beschaffung", ['positionen' => $zug]), 'ein Fehler in Zeile 3');
+        $this->gleich([['positionen[2].artikel'], '0', '0'], [array_column($f['fehler'], 'feld'), $wert("SELECT count(*) FROM beschaffung.position WHERE zustand <> 'offen'"), $wert("SELECT count(*) FROM lager.artikel WHERE bezeichnung = 'Musterteil A [TESTDATEN]'")],
+            'der Fehler nennt die Zeile; nichts ist bestellt, kein Artikel angelegt');
+        $this->status(400, $this->http('POST', "$b/anforderungen/$id/beschaffung", ['positionen' => [$zug[1], $zug[1]]]), 'jede Position nur einmal');
+        $this->status(400, $this->http('POST', "$b/anforderungen/$id/beschaffung", ['positionen' => []]), 'leer');
+        $zug[2]['artikel'] = $tupfer;
+        $r = $this->status(200, $this->http('POST', "$b/anforderungen/$id/beschaffung", ['positionen' => $zug]), 'drei Positionen in einem Zug');
+        $this->gleich([[$p1, $p2, $p3], 1], [$r['bestellt'], count($r['reste'])], 'bestellt; ein Rest');
+        $s = $this->status(200, $this->http('GET', $b), 'Stand');
+        $x = $s['anforderungen'][0];
+        $this->gleich([['bestellt', 'lager', 'Musterteil A [TESTDATEN]', '4', 'MW-78', null, '2.50'], ['bestellt', 'frei', 'Musterwartung [TESTDATEN]', '1', null, null, null], ['bestellt', 'lager', 'Mustertupfer klein [TESTDATEN]', '120', null, null, null]],
+            array_map(fn ($q) => [$q['zustand'], $q['art'], $q['bezeichnung'], $q['bestellt_menge'], $q['hersteller_nummer'], $q['link'], $q['preis']], array_slice($x['positionen'], 0, 3)),
+            'entschieden, Artikel angelegt, Zwischenzeile vom Einkauf geändert – der Link ist geleert');
+        $rest = end($x['positionen']);
+        $this->gleich(['offen', 'offen', '1', true, '2027-01-15', 'Musterwerk [TESTDATEN]', 'MW-77', 'https://shop.example/teil'],
+            [$rest['zustand'], $rest['art'], $rest['menge'], $rest['aut_idem'], $rest['termin'], $rest['hersteller'], $rest['hersteller_nummer'], $rest['link']], 'der Rest trägt, was angefordert war');
+        $this->gleich('teilweise_bestellt', $x['stand'], 'teilweise bestellt');
+        $this->gleich('0', $wert("SELECT count(*) FROM kern.protokoll WHERE typ LIKE 'beschaffung.%' AND (coalesce(vorher::text, '') || coalesce(nachher::text, '')) ~ 'Musterwerk|shop\\.example|MW-7'"), 'im Protokoll stehen weder Hersteller noch Link');
+        // eine Position einer anderen Anforderung gehört nicht in diesen Zug
+        $zwei = $this->status(201, $this->http('POST', "$b/anforderungen", ['wofuer' => 'Zweite [TESTDATEN]', 'positionen' => [['art' => 'offen', 'bezeichnung' => 'B [TESTDATEN]', 'einheit' => 'Stück', 'menge' => '1']]]), 'zweite')['id'];
+        $this->status(400, $this->http('POST', "$b/anforderungen/$zwei/beschaffung", ['positionen' => [['id' => $p4, 'menge' => '30', 'lieferant' => 'Mustershop [TESTDATEN]']]]), 'fremde Position');
     }
 }

@@ -3,6 +3,26 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 Jede Version wird erst installiert, wenn der Projektverantwortliche das Release signiert hat (F73).
 
+## [0.7.99] – 2026-11-30
+
+### Geändert – Bestellanforderung: Anforderung und Beschaffung als Grid zum Ausfüllen (F234; BESTELLANFORDERUNG.md Abschnitt 15)
+- **Die Anforderung ist ein Grid, in das man einfach schreibt.** Zeile für Zeile: Bezeichnung, Menge, Einheit, aut idem, gewünscht bis, Vermerk. Am Ende steht immer eine leere Zeile; wer hineinschreibt, hat eine Position. Die Auswahlliste „Was“, der Kasten „Position dazu“ und der Knopf „Dazu“ sind weg.
+- **Eine Anforderung braucht keinen Artikel.** Ob eine Position fürs Lager ist, darf offen bleiben – spätestens der Einkauf legt es beim Abhaken fest.
+- **Artikel als Vorschlag beim Tippen:** In „Bezeichnung“ schlägt kumero Artikelgruppen und Artikel vor, Gruppen zuerst. Angenommen wird mit Pfeil runter und Enter oder mit einem Klick; sonst bleibt der getippte Text. Mit dem Vorschlag kommt die Menge: bis zum Sollbestand, sonst die der vorherigen Anforderung – die Zeile nennt, woher. Die Menge bleibt änderbar.
+- **aut idem** je Position („oder ein gleichwertiges“), in der Vorgabe aus; bei einer Artikelgruppe immer an.
+- **Gewünscht bis je Position**; leer gilt das Datum im Kopf.
+- **Zwischenzeile hinter dem kleinen Dreieck** vor jeder Zeile: Hersteller, Herstellernummer, Link zum Shop. Die zugeklappte Zeile zeigt an, wenn dort etwas steht.
+- **Tastatur wie in einer Tabelle:** Tab von Zelle zu Zelle, Enter und Pfeil hoch/runter von Zeile zu Zeile, Strg+Entf entfernt die Zeile. Mehrere Zeilen lassen sich aus der Zwischenablage einfügen (mit Tabulator getrennt: Bezeichnung, Menge, Einheit, Vermerk).
+- **Filter am Spaltenkopf** wie in allen Listen; er blendet nur aus, gespeichert werden alle Zeilen.
+- **Neuer Dialog „Beschaffung“** (Knopf unten an der Anforderung, Doppelklick auf eine freigegebene Anforderung oder auf eine offene Position): dieselben Zeilen – links fest, was angefordert ist, rechts erfasst der Einkauf Menge, Artikel, Lieferant, Bestellnummer, Termine, Preis und setzt den Haken. **Mehrere Positionen werden in einem Zug bestellt.** Der „Warenkorb“ oben (Lieferant, Bestellnummer, Bestelldatum, Liefertermin) füllt beim Abhaken die leeren Zellen der Zeile. Ein Rest bleibt über die Spalte „Rest offen“ als neue Position stehen. Der Link zum Shop ist dort anklickbar. Der Dialog „Als bestellt abhaken …“ je Position entfällt.
+- Was falsch ist, steht in einer festen Zeile unter dem Grid mit der Nummer der Zeile; der Knopf zum Speichern ist so lange gesperrt und nennt denselben Grund.
+
+### Neu – Treffer des Filters dort, wo sie stehen (F234, F231)
+- Der getippte Filter am Spaltenkopf **hebt den gefundenen Text hervor**. Liegt der Treffer in einer Unterzeile, **ist sie aufgeklappt, solange der Filter gilt** – danach steht sie wieder, wie man sie gestellt hatte. Gebaut im gemeinsamen Baustein; genutzt in den Grids der Bestellanforderung (Zwischenzeile) und im **Bestand** (Artikel einer Artikelgruppe).
+
+### Noch nicht
+- Wareneingangskontrolle und Zugang aus der Bestellung (Abschnitt 12); Stammdaten zur GTIN auf Knopfdruck (Abschnitt 14); geschätzter Preis je Position.
+
 ## [0.7.98] – 2026-11-25
 
 ### Neu – Bestellanforderung: Modul „Beschaffung“ mit der Seite „Bedarf“ (F222; BESTELLANFORDERUNG.md Abschnitt 10)

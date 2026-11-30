@@ -42,12 +42,13 @@ final class WebController
         $name = fn (?string $s) => $s === null ? null : ($namen[$s] ?? 'unbekannt');
 
         $positionen = [];
-        foreach ($db->fetchAllAssociative('SELECT id, anforderung, nr, art, artikel, meta, bezeichnung, einheit, menge::text AS menge, vermerk, zustand, grund, bestellt_menge::text AS bestellt_menge,
+        foreach ($db->fetchAllAssociative('SELECT id, anforderung, nr, art, artikel, meta, bezeichnung, einheit, menge::text AS menge, vermerk, aut_idem, termin::text AS termin, hersteller, hersteller_nummer, link, zustand, grund, bestellt_menge::text AS bestellt_menge,
                     lieferant, lieferant_nummer, bestellnummer, bestellt_am::text AS bestellt_am, liefertermin::text AS liefertermin, preis::text AS preis, bestell_vermerk, bestellt_von,
                     erhalten_menge::text AS erhalten_menge, (zustand = \'bestellt\' AND liefertermin IS NOT NULL AND liefertermin < current_date) AS ueberfaellig
                FROM beschaffung.position ORDER BY anforderung, nr') as $p) {
             $positionen[$p['anforderung']][] = ['id' => $p['id'], 'nr' => (int) $p['nr'], 'art' => $p['art'], 'artikel' => $p['artikel'], 'meta' => $p['meta'], 'bezeichnung' => $p['bezeichnung'],
-                'einheit' => $p['einheit'], 'menge' => self::menge($p['menge']), 'vermerk' => $p['vermerk'], 'zustand' => $p['zustand'], 'grund' => $p['grund'],
+                'einheit' => $p['einheit'], 'menge' => self::menge($p['menge']), 'vermerk' => $p['vermerk'], 'aut_idem' => (bool) $p['aut_idem'], 'termin' => $p['termin'],
+                'hersteller' => $p['hersteller'], 'hersteller_nummer' => $p['hersteller_nummer'], 'link' => $p['link'], 'zustand' => $p['zustand'], 'grund' => $p['grund'],
                 'bestellt_menge' => $p['bestellt_menge'] === null ? null : self::menge($p['bestellt_menge']), 'lieferant' => $p['lieferant'], 'lieferant_nummer' => $p['lieferant_nummer'],
                 'bestellnummer' => $p['bestellnummer'], 'bestellt_am' => $p['bestellt_am'], 'liefertermin' => $p['liefertermin'],
                 'preis' => $darf['preise'] && $p['preis'] !== null ? self::preis($p['preis']) : null, 'bestell_vermerk' => $p['bestell_vermerk'], 'bestellt_von' => $name($p['bestellt_von']),
@@ -93,7 +94,7 @@ final class WebController
         }
 
         $erg = ['heute' => (string) $db->fetchOne('SELECT current_date::text'), 'anforderungen' => $liste, 'darf' => $darf, 'lager' => false, 'artikel' => [], 'gruppen' => [], 'vorschlag' => [],
-            'personen' => [], 'rollen' => [], 'lieferanten' => [], 'bezug' => new \stdClass()];
+            'personen' => [], 'rollen' => [], 'lieferanten' => [], 'bezug' => new \stdClass(), 'vorgaben' => new \stdClass()];
         $lager = self::lager($a);
         if ($lager !== null) {
             $erg['lager'] = true;
@@ -101,6 +102,8 @@ final class WebController
             $erg['gruppen'] = $lager->gruppen();
             if ($darf['anfordern']) {
                 $erg['vorschlag'] = self::vorschlag($lager->bedarf(), $offen);
+                $vorgaben = self::vorgaben($db, $erg['vorschlag']);
+                $erg['vorgaben'] = $vorgaben === [] ? new \stdClass() : $vorgaben;
             }
         }
         // an wen sich weiterleiten lässt: wer im Buch anfordern, freigeben oder bestellen darf – und welche Rollen das tragen
@@ -232,73 +235,144 @@ final class WebController
      * Eine Position als bestellt abhaken (BA21, BA23): Menge (entscheidet der Einkäufer, BA27), Lieferant, dessen
      * Artikelnummer, Bestellnummer des Shops, Bestelldatum, Liefertermin, Preis je Einheit, Vermerk. Für eine Position
      * fürs Lager steht spätestens jetzt der Artikel fest (BA12): `artikel` wählt einen, `neuer_artikel` legt ihn an,
-     * `gtin` ergänzt sie, wo keine steht. `rest` lässt eine Menge als neue offene Position stehen.
+     * `gtin` ergänzt sie, wo keine steht. `art` entscheidet eine Position, bei der „fürs Lager“ offen war (FG11).
+     * `rest` lässt eine Menge als neue offene Position stehen.
      */
     public function bestellen(Anfrage $a): Response
     {
-        $db = $a->db();
-        $subjekt = $a->kontext()->subjekt;
         $p = self::position($a, $a->param('id'));
-        $j = $a->json();
+        $x = self::bestellungPruefen($a, $p, $a->json(), '');
+        $rest = $a->db()->transactional(fn () => self::bestelleEine($a, $p, $x, ''));
+        return Antwort::json(['position' => $p['id'], 'rest' => $rest]);
+    }
+
+    /**
+     * Mehrere Positionen einer Anforderung in einem Zug abhaken (FG22): {positionen: [{id, …wie bestellen}]}.
+     * Alles oder nichts – ein Fehler in einer Zeile lässt auch die anderen offen und nennt die Zeile.
+     */
+    public function beschaffung(Anfrage $a): Response
+    {
+        $z = self::holen($a, $a->param('id'));
+        $liste = $a->json()['positionen'] ?? null;
+        if (!is_array($liste) || !array_is_list($liste) || $liste === [] || count($liste) > 200) {
+            throw Problem::ungueltig('Eingabe ungültig', [['feld' => 'positionen', 'meldung' => 'Liste mit 1 bis 200 Positionen erwartet']]);
+        }
+        $arbeit = [];
+        foreach ($liste as $n => $j) {
+            $id = is_array($j) ? ($j['id'] ?? null) : null;
+            $p = is_string($id) ? self::position($a, $id) : null;
+            if ($p === null || $p['anforderung'] !== $z['id'] || isset($arbeit[$id])) {
+                throw Problem::ungueltig('Eingabe ungültig', [['feld' => "positionen[$n].id", 'meldung' => 'Position dieser Anforderung erwartet, jede nur einmal']]);
+            }
+            $arbeit[$id] = [$p, self::bestellungPruefen($a, $p, $j, "positionen[$n]."), "positionen[$n]."];
+        }
+        $reste = $a->db()->transactional(function () use ($a, $arbeit): array {
+            $erg = [];
+            foreach ($arbeit as $id => [$p, $x, $vor]) {
+                $erg[$id] = self::bestelleEine($a, $p, $x, $vor);
+            }
+            return $erg;
+        });
+        return Antwort::json(['anforderung' => $z['id'], 'bestellt' => array_keys($arbeit), 'reste' => array_values(array_filter($reste))]);
+    }
+
+    /**
+     * Die Angaben zum Abhaken einer Position prüfen – ohne etwas zu schreiben.
+     *
+     * @param array<string, mixed> $p
+     * @param array<string, mixed> $j
+     * @return array<string, mixed>
+     */
+    private static function bestellungPruefen(Anfrage $a, array $p, array $j, string $vor): array
+    {
+        $db = $a->db();
+        $heute = (string) $db->fetchOne('SELECT current_date::text');
         $f = [];
-        $x = ['menge' => self::mengeLesen($j['menge'] ?? null, 'menge', $f), 'lieferant' => self::text($j, 'lieferant', 200, true, $f), 'lieferant_nummer' => self::text($j, 'lieferant_nummer', 200, false, $f),
-              'bestellnummer' => self::text($j, 'bestellnummer', 100, false, $f), 'vermerk' => self::text($j, 'vermerk', 200, false, $f),
-              'bestellt_am' => self::datum($j['bestellt_am'] ?? (string) $db->fetchOne('SELECT current_date::text'), 'bestellt_am', $f),
-              'liefertermin' => ($j['liefertermin'] ?? null) === null ? null : self::datum($j['liefertermin'], 'liefertermin', $f),
-              'rest' => ($j['rest'] ?? null) === null ? null : self::mengeLesen($j['rest'], 'rest', $f)];
-        if ($x['bestellt_am'] !== null && $x['bestellt_am'] > (string) $db->fetchOne('SELECT current_date::text')) {
-            $f[] = ['feld' => 'bestellt_am', 'meldung' => 'Das Bestelldatum liegt nicht in der Zukunft'];
+        $x = ['menge' => self::mengeLesen($j['menge'] ?? null, $vor . 'menge', $f), 'lieferant' => self::text($j, 'lieferant', 200, true, $f, $vor . 'lieferant'),
+              'lieferant_nummer' => self::text($j, 'lieferant_nummer', 200, false, $f, $vor . 'lieferant_nummer'),
+              'bestellnummer' => self::text($j, 'bestellnummer', 100, false, $f, $vor . 'bestellnummer'), 'vermerk' => self::text($j, 'vermerk', 200, false, $f, $vor . 'vermerk'),
+              'bestellt_am' => self::datum($j['bestellt_am'] ?? $heute, $vor . 'bestellt_am', $f),
+              'liefertermin' => ($j['liefertermin'] ?? null) === null ? null : self::datum($j['liefertermin'], $vor . 'liefertermin', $f),
+              'rest' => ($j['rest'] ?? null) === null ? null : self::mengeLesen($j['rest'], $vor . 'rest', $f)];
+        if ($x['bestellt_am'] !== null && $x['bestellt_am'] > $heute) {
+            $f[] = ['feld' => $vor . 'bestellt_am', 'meldung' => 'Das Bestelldatum liegt nicht in der Zukunft'];
         }
         $x['preis'] = $j['preis'] ?? null;
         if ($x['preis'] !== null && (!is_string($x['preis']) || !preg_match(self::PREIS, $x['preis']))) {
-            $f[] = ['feld' => 'preis', 'meldung' => 'Preis je Einheit als Dezimal-String mit höchstens vier Nachkommastellen erwartet'];
+            $f[] = ['feld' => $vor . 'preis', 'meldung' => 'Preis je Einheit als Dezimal-String mit höchstens vier Nachkommastellen erwartet'];
+        }
+        // Zwischenzeile (FG33): nur was mitkommt, wird geändert
+        foreach (['hersteller' => 200, 'hersteller_nummer' => 100] as $feld => $max) {
+            if (array_key_exists($feld, $j)) {
+                $x[$feld] = self::text($j, $feld, $max, false, $f, $vor . $feld);
+            }
+        }
+        if (array_key_exists('link', $j)) {
+            $x['link'] = self::link($j['link'], $vor . 'link', $f);
+        }
+        $wie = $p['art'] === 'offen' ? ($j['art'] ?? null) : $p['art'];
+        if (!in_array($wie, ['lager', 'frei'], true)) {
+            $f[] = ['feld' => $vor . 'art', 'meldung' => 'Bei dieser Position ist offen, ob sie fürs Lager ist – erlaubt: lager, frei'];
+        } elseif ($p['art'] !== 'offen' && array_key_exists('art', $j) && $j['art'] !== $p['art']) {
+            $f[] = ['feld' => $vor . 'art', 'meldung' => 'Ob die Position fürs Lager ist, steht schon fest'];
         }
         $gtin = $j['gtin'] ?? null;
         if ($gtin !== null && (!is_string($gtin) || !preg_match('/^\d{8,14}$/', $gtin))) {
-            $f[] = ['feld' => 'gtin', 'meldung' => 'GTIN: 8 bis 14 Ziffern erwartet – die Nummer unter dem Strichcode der Packung'];
+            $f[] = ['feld' => $vor . 'gtin', 'meldung' => 'GTIN: 8 bis 14 Ziffern erwartet – die Nummer unter dem Strichcode der Packung'];
         }
         $wahl = $j['artikel'] ?? null;
         $neu = $j['neuer_artikel'] ?? null;
         if ($wahl !== null && (!is_string($wahl) || !preg_match(self::UUID, $wahl))) {
-            $f[] = ['feld' => 'artikel', 'meldung' => 'Artikel erwartet'];
+            $f[] = ['feld' => $vor . 'artikel', 'meldung' => 'Artikel erwartet'];
         }
         if ($neu !== null && (!is_array($neu) || $wahl !== null)) {
-            $f[] = ['feld' => 'neuer_artikel', 'meldung' => 'Entweder einen Artikel wählen oder einen neuen anlegen'];
+            $f[] = ['feld' => $vor . 'neuer_artikel', 'meldung' => 'Entweder einen Artikel wählen oder einen neuen anlegen'];
         }
-        if ($p['art'] === 'frei' && ($wahl !== null || $neu !== null || $gtin !== null)) {
-            $f[] = ['feld' => 'artikel', 'meldung' => 'Eine Position „nicht fürs Lager“ hat keinen Artikel'];
+        if ($wie === 'frei' && ($wahl !== null || $neu !== null || $gtin !== null)) {
+            $f[] = ['feld' => $vor . 'artikel', 'meldung' => 'Eine Position „nicht fürs Lager“ hat keinen Artikel'];
         }
         if ($f !== []) {
             throw Problem::ungueltig('Eingabe ungültig', $f);
         }
-        $lager = $p['art'] === 'lager' ? self::lager($a) : null;
-        if ($p['art'] === 'lager' && $lager === null) {
+        if ($wie === 'lager' && self::lager($a) === null) {
             throw self::konflikt('Die Position ist fürs Lager, das Modul Lager ist in diesem Buch aber nicht aktiv');
         }
-        $rest = $db->transactional(function () use ($db, $subjekt, $p, $x, $lager, $wahl, $neu, $gtin): ?string {
-            if ($lager !== null) {
-                $art = $neu !== null ? $lager->artikelAnlegen($neu) : (($wahl ?? $p['artikel']) === null ? null : $lager->einArtikel($wahl ?? $p['artikel']));
-                if ($art === null) {
-                    throw $wahl === null ? self::konflikt('Zu dieser Position fehlt der Artikel – wähle einen oder lege ihn an') : Problem::ungueltig('Eingabe ungültig', [['feld' => 'artikel', 'meldung' => 'Artikel unbekannt']]);
-                }
-                if ($p['meta'] !== null && $art['meta_artikel'] !== $p['meta']) {
-                    throw Problem::ungueltig('Eingabe ungültig', [['feld' => 'artikel', 'meldung' => 'Der Artikel gehört nicht zur angeforderten Artikelgruppe']]);
-                }
-                if ($art['in_stuecken'] && ((float) $x['menge'] !== floor((float) $x['menge']) || ($x['rest'] !== null && (float) $x['rest'] !== floor((float) $x['rest'])))) {
-                    throw Problem::ungueltig('Eingabe ungültig', [['feld' => 'menge', 'meldung' => 'Der Artikel wird in Stücken gezählt: ganze Zahl erwartet']]);
-                }
-                if ($gtin !== null && $neu === null) {
-                    $lager->gtinErgaenzen($art['id'], $gtin);
-                }
-                if ($x['lieferant_nummer'] !== null) {
-                    $lager->bezugsquelleMerken($art['id'], $x['lieferant'], $x['lieferant_nummer']);
-                }
-                $x += ['artikel' => $art['id'], 'bezeichnung' => $art['bezeichnung'], 'einheit' => $art['einheit']];
+        return $x + ['art' => $wie, '_wahl' => $wahl, '_neu' => $neu, '_gtin' => $gtin];
+    }
+
+    /**
+     * Eine geprüfte Position abhaken – innerhalb einer Transaktion des Aufrufers. Liefert die Kennung des Rests oder null.
+     *
+     * @param array<string, mixed> $p
+     * @param array<string, mixed> $x
+     */
+    private static function bestelleEine(Anfrage $a, array $p, array $x, string $vor): ?string
+    {
+        $db = $a->db();
+        ['_wahl' => $wahl, '_neu' => $neu, '_gtin' => $gtin] = $x;
+        unset($x['_wahl'], $x['_neu'], $x['_gtin']);
+        if ($x['art'] === 'lager') {
+            $lager = self::lager($a);
+            $art = $neu !== null ? $lager->artikelAnlegen($neu) : (($wahl ?? $p['artikel']) === null ? null : $lager->einArtikel($wahl ?? $p['artikel']));
+            if ($art === null) {
+                throw $wahl === null ? self::konflikt('Zu dieser Position fehlt der Artikel – wähle einen oder lege ihn an') : Problem::ungueltig('Eingabe ungültig', [['feld' => $vor . 'artikel', 'meldung' => 'Artikel unbekannt']]);
             }
-            $r = $db->fetchOne('SELECT beschaffung.bestellen(?, ?::uuid, ?::jsonb)', [$subjekt, $p['id'], self::json($x)]);
-            return $r === null || $r === false ? null : (string) $r;
-        });
-        return Antwort::json(['position' => $p['id'], 'rest' => $rest]);
+            if ($p['meta'] !== null && $art['meta_artikel'] !== $p['meta']) {
+                throw Problem::ungueltig('Eingabe ungültig', [['feld' => $vor . 'artikel', 'meldung' => 'Der Artikel gehört nicht zur angeforderten Artikelgruppe']]);
+            }
+            if ($art['in_stuecken'] && ((float) $x['menge'] !== floor((float) $x['menge']) || ($x['rest'] !== null && (float) $x['rest'] !== floor((float) $x['rest'])))) {
+                throw Problem::ungueltig('Eingabe ungültig', [['feld' => $vor . 'menge', 'meldung' => 'Der Artikel wird in Stücken gezählt: ganze Zahl erwartet']]);
+            }
+            if ($gtin !== null && $neu === null) {
+                $lager->gtinErgaenzen($art['id'], $gtin);
+            }
+            if ($x['lieferant_nummer'] !== null) {
+                $lager->bezugsquelleMerken($art['id'], $x['lieferant'], $x['lieferant_nummer']);
+            }
+            $x += ['artikel' => $art['id'], 'bezeichnung' => $art['bezeichnung'], 'einheit' => $art['einheit']];
+        }
+        $r = $db->fetchOne('SELECT beschaffung.bestellen(?, ?::uuid, ?::jsonb)', [$a->kontext()->subjekt, $p['id'], self::json($x)]);
+        return $r === null || $r === false ? null : (string) $r;
     }
 
     /** Einen falsch gesetzten Haken zurücknehmen – solange nichts als erhalten gemeldet ist. */
@@ -447,6 +521,36 @@ final class WebController
     }
 
     /**
+     * Womit eine Zeile gefüllt wird, wenn der Anforderer einen Artikel oder eine Artikelgruppe annimmt (FG16, FG17, FG25):
+     * erst die Menge bis zum Sollbestand (aus dem Vorschlag, abzüglich dessen, was unterwegs ist); sonst die Menge der
+     * vorherigen Anforderung. Vermerk, Hersteller, Herstellernummer und Link kommen aus der vorherigen Anforderung (FG37) –
+     * nie Lieferant oder Preis (BA29). Schlüssel: „a:<Artikel>“ bzw. „m:<Gruppe>“.
+     *
+     * @param list<array<string, mixed>> $vorschlag
+     * @return array<string, array<string, mixed>>
+     */
+    private static function vorgaben(\Doctrine\DBAL\Connection $db, array $vorschlag): array
+    {
+        $erg = [];
+        foreach ($db->fetchAllAssociative("SELECT DISTINCT ON (coalesce(p.artikel, p.meta)) p.artikel, p.meta, p.menge::text AS menge, p.vermerk, p.hersteller, p.hersteller_nummer, p.link,
+                    coalesce(a.angefordert_am, a.angelegt_am)::date::text AS am
+               FROM beschaffung.position p JOIN beschaffung.anforderung a ON a.id = p.anforderung
+              WHERE coalesce(p.artikel, p.meta) IS NOT NULL AND a.zustand IN ('angefordert', 'freigegeben') AND p.geteilt_aus IS NULL
+              ORDER BY coalesce(p.artikel, p.meta), coalesce(a.angefordert_am, a.angelegt_am) DESC, p.nr") as $z) {
+            $erg[$z['artikel'] !== null ? 'a:' . $z['artikel'] : 'm:' . $z['meta']] = ['menge' => self::menge($z['menge']), 'woher' => 'banf', 'am' => $z['am'], 'vermerk' => $z['vermerk'],
+                'hersteller' => $z['hersteller'], 'hersteller_nummer' => $z['hersteller_nummer'], 'link' => $z['link']];
+        }
+        foreach ($vorschlag as $v) {
+            if ((float) $v['vorschlag'] <= 0) {
+                continue;
+            }
+            $k = $v['gruppe'] ? 'm:' . $v['meta'] : 'a:' . $v['artikel'];
+            $erg[$k] = ['menge' => $v['vorschlag'], 'woher' => 'soll', 'ziel' => $v['soll'] ?? $v['mindest']] + ($erg[$k] ?? ['am' => null, 'vermerk' => null, 'hersteller' => null, 'hersteller_nummer' => null, 'link' => null]);
+        }
+        return $erg;
+    }
+
+    /**
      * Kopf und Positionen einer Anforderung prüfen. Bezeichnung und Einheit eines Artikels oder einer Artikelgruppe
      * kommen vom Lager, nicht aus der Eingabe.
      *
@@ -466,17 +570,27 @@ final class WebController
         $gruppen = $lager === null ? [] : array_column($lager->gruppen(), null, 'id');
         foreach ($pos as $n => $p) {
             $feld = fn (string $name) => "positionen[$n].$name";
-            if (!is_array($p) || !in_array($p['art'] ?? null, ['lager', 'frei'], true)) {
-                $f[] = ['feld' => $feld('art'), 'meldung' => 'Erlaubt: lager, frei'];
+            if (!is_array($p) || !in_array($p['art'] ?? null, ['lager', 'frei', 'offen'], true)) {
+                $f[] = ['feld' => $feld('art'), 'meldung' => 'Erlaubt: lager, frei, offen'];
                 continue;
             }
-            $z = ['art' => $p['art'], 'artikel' => null, 'meta' => null, 'vermerk' => self::text($p, 'vermerk', 200, false, $f, $feld('vermerk')), 'menge' => self::mengeLesen($p['menge'] ?? null, $feld('menge'), $f)];
+            $z = ['art' => $p['art'], 'artikel' => null, 'meta' => null, 'vermerk' => self::text($p, 'vermerk', 200, false, $f, $feld('vermerk')), 'menge' => self::mengeLesen($p['menge'] ?? null, $feld('menge'), $f),
+                  'aut_idem' => $p['aut_idem'] ?? false, 'termin' => ($p['termin'] ?? null) === null ? null : self::datum($p['termin'], $feld('termin'), $f),
+                  'hersteller' => self::text($p, 'hersteller', 200, false, $f, $feld('hersteller')), 'hersteller_nummer' => self::text($p, 'hersteller_nummer', 100, false, $f, $feld('hersteller_nummer')),
+                  'link' => self::link($p['link'] ?? null, $feld('link'), $f)];
+            if (!is_bool($z['aut_idem'])) {
+                $f[] = ['feld' => $feld('aut_idem'), 'meldung' => 'true oder false erwartet'];
+            }
+            // ohne Lager gibt es nichts zu entscheiden: Die Position ist nicht fürs Lager (FG10)
+            if ($lager === null && $p['art'] === 'offen') {
+                $z['art'] = 'frei';
+            }
             $art = $p['artikel'] ?? null;
             $meta = $p['meta'] ?? null;
             if ($p['art'] === 'lager' && $lager === null) {
                 $f[] = ['feld' => $feld('art'), 'meldung' => 'Das Modul Lager ist in diesem Buch nicht aktiv – möglich sind nur Positionen „nicht fürs Lager“'];
-            } elseif ($p['art'] === 'frei' && ($art !== null || $meta !== null)) {
-                $f[] = ['feld' => $feld('artikel'), 'meldung' => 'Eine Position „nicht fürs Lager“ hat keinen Artikel'];
+            } elseif ($p['art'] !== 'lager' && ($art !== null || $meta !== null)) {
+                $f[] = ['feld' => $feld('artikel'), 'meldung' => 'Eine Position mit Artikel oder Artikelgruppe ist fürs Lager'];
             } elseif ($art !== null && $meta !== null) {
                 $f[] = ['feld' => $feld('artikel'), 'meldung' => 'Entweder ein Artikel oder eine Artikelgruppe'];
             } elseif ($art !== null) {
@@ -492,10 +606,10 @@ final class WebController
                 if (!is_string($meta) || !isset($gruppen[$meta])) {
                     $f[] = ['feld' => $feld('meta'), 'meldung' => 'Artikelgruppe unbekannt oder stillgelegt'];
                 } else {
-                    $z = ['meta' => $meta, 'bezeichnung' => $gruppen[$meta]['bezeichnung'], 'einheit' => $gruppen[$meta]['einheit']] + $z;
+                    $z = ['meta' => $meta, 'aut_idem' => true, 'bezeichnung' => $gruppen[$meta]['bezeichnung'], 'einheit' => $gruppen[$meta]['einheit']] + $z;
                 }
             }
-            if (!isset($z['bezeichnung'])) {
+            if (!isset($z['bezeichnung']) && $art === null && $meta === null) {   // mit Artikel oder Gruppe ist der Fehler schon genannt
                 $z['bezeichnung'] = self::text($p, 'bezeichnung', 200, true, $f, $feld('bezeichnung'));
                 $z['einheit'] = self::text($p, 'einheit', 20, true, $f, $feld('einheit'));
             }
@@ -532,6 +646,19 @@ final class WebController
             $f[] = $eintrag;
         }
         return $w === null ? null : trim($w);
+    }
+
+    /** Link zum Angebot im Shop (FG32): nur die Form wird geprüft – abgerufen wird er nie. @param list<array{feld: string, meldung: string}> $f */
+    private static function link(mixed $w, string $feld, array &$f): ?string
+    {
+        if ($w === null || (is_string($w) && trim($w) === '')) {
+            return null;
+        }
+        if (!is_string($w) || mb_strlen(trim($w)) > 500 || !preg_match('~^https?://\S+$~', trim($w))) {
+            $f[] = ['feld' => $feld, 'meldung' => 'Adresse erwartet, die mit https:// oder http:// beginnt, ohne Leerzeichen, höchstens 500 Zeichen'];
+            return null;
+        }
+        return trim($w);
     }
 
     /** @param list<array{feld: string, meldung: string}> $f */

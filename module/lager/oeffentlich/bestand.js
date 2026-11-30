@@ -94,8 +94,10 @@ export async function zeigen(b, k) {
     });
     for (const id of [...offen]) if (!gruppen.some((g) => g.id === id)) offen.delete(id);
   }
+  /** Der getippte Filter hat einen Artikel der Gruppe gefunden: Sie ist aufgeklappt, solange der Filter gilt (F231) – `offen` bleibt, wie der Nutzer es gestellt hat. */
+  const trefferInGruppe = (a) => Boolean(a.istMeta) && a.mitglieder.some((m) => spaltenfilter.fundstelle(m.bezeichnung) || spaltenfilter.fundstelle(m.nummer));
   const dreieck = (a) => {
-    const auf = offen.has(a.id);
+    const auf = offen.has(a.id) || trefferInGruppe(a);
     const kn1 = h('button', { type: 'button', class: 'lg-dreieck', 'aria-expanded': a.istMeta ? String(auf) : null, 'aria-label': a.istMeta ? (auf ? 'Artikel der Gruppe verbergen' : 'Artikel der Gruppe zeigen') : 'nichts aufzuklappen' }, a.istMeta && auf ? '▾' : '▸');
     sperren(kn1, a.istMeta ? (a.mitglieder.length ? null : 'Dieser Artikelgruppe ist noch kein Artikel zugeordnet') : (a.meta_artikel ? 'Artikel einer Artikelgruppe' : 'Keine Artikelgruppe – hier gibt es nichts aufzuklappen'));
     kn1.addEventListener('click', (ev) => { ev.stopPropagation(); if (auf) offen.delete(a.id); else offen.add(a.id); zeichnen(); });
@@ -187,7 +189,7 @@ export async function zeigen(b, k) {
     spaltenfilter.setzeZeilen(gesucht);
     const oben = spaltenfilter.anwenden(gesucht);
     // aufgeklappt folgen einer Gruppe ihre Artikel – sie bleiben beim Sortieren und Filtern bei ihrer Zeile
-    const zeilen = oben.flatMap((a) => (a.istMeta && offen.has(a.id) ? [a, ...a.mitglieder] : [a]));
+    const zeilen = oben.flatMap((a) => (a.istMeta && (offen.has(a.id) || trefferInGruppe(a)) ? [a, ...a.mitglieder] : [a]));
     if (!zeilen.some((a) => a.id === artikelId)) { artikelId = zeilen[0]?.id || null; chargeId = null; }
     const a0 = zeile();
     if ((a0?.id || null) !== chargenVon) {
@@ -227,6 +229,7 @@ export async function zeigen(b, k) {
         h('div', { class: 'liste-fuss' }, h('span', { id: 'lg-anzahl' }, oben.length === 1 ? '1 Artikel' : `${oben.length} Artikel`, gruppen.length ? ' (Artikelgruppen zählen als einer)' : ''), spaltenfilter.aktiv() ? ' · gefiltert' : '', ` · Stand ${datumText(d.heute)}`,
           k.buchInfo?.testbuch ? h('span', { class: 'marke-klein warnung' }, 'Testbuch') : null));
     }
+    spaltenfilter.hervorheben(liste);
     const a = zeile();
     if (!a) {
       unten.replaceChildren(h('p', { class: 'hinweis' }, 'Kein Artikel gewählt.'));

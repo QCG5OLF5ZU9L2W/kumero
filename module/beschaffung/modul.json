@@ -1,6 +1,6 @@
 {
     "name": "beschaffung",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "api": "1",
     "einstieg": "Kumero\\Modul\\Beschaffung\\Modul",
     "beschreibung": "Bestellanforderung: Bedarf melden, weiterleiten, freigeben, als bestellt abhaken und den Eingang melden – für Lagerware und für alles, was nie ins Lager geht. Arbeitet mit dem Lager zusammen, wenn es aktiv ist, braucht es aber nicht (BESTELLANFORDERUNG.md, F217, F222)",

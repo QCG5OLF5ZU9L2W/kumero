@@ -1,6 +1,6 @@
 # UEBERGABE.md – Stand der Arbeit für den nächsten Chat
 
-Stand: 2026-11-30, kumero **0.7.98**. Diese Datei sagt, wo die Arbeit steht und wie sie praktisch abläuft.
+Stand: 2026-11-30, kumero **0.7.99**. Diese Datei sagt, wo die Arbeit steht und wie sie praktisch abläuft.
 Maßgeblich bleiben **AGENTS.md** (Entscheidungen F1–F196, Leitlinie L5, offene Punkte P10–P55) und **CLAUDE.md** (Arbeitsweise, Grenzen).
 Wer weiterarbeitet, liest zuerst diese drei Dateien und danach die Spezifikation des Teils, an dem gearbeitet wird.
 
@@ -21,6 +21,8 @@ selben Raster (`rfeld`, `rwahl` in `gemeinsam.js`). Geprüft: `php tests/lauf.ph
 der VM. **Zu bestätigen SA1–SA10** (STUECKLISTE.md Abschnitt 8).
 
 **Vorgabe 10:48 (F208, P58): Eigenschaften des Artikels statt einer „Führung“** – Entwurf LAGER.md Abschnitt 19 (EG1–EG10), nicht gebaut; wartet auf Freigabe.
+
+**0.7.99 (F234) – der Commit, der mit „0.7.99:“ beginnt; den Tag setzt der Verantwortliche.** Auftrag 2026-11-30, 14:26: „dann bau“. Gebaut ist der **erste Schritt**: Anforderung und Beschaffung als Grid zum Ausfüllen (`module/beschaffung/oeffentlich/anforderung.js`, Migration `0002_grid.sql`, `POST …/anforderungen/{id}/beschaffung`, Modul `beschaffung` 0.2.0) und die Trefferanzeige im Listenbaustein (`tabellenfilter.js`: `suchworte`, `fundstelle`, `hervorheben`; genutzt auch im Bestand, Modul `lager` 0.7.6). BESTELLANFORDERUNG.md Abschnitt 15; **zu bestätigen GB1–GB15** (vor allem GB1: ein Vorschlag wird nur nach Pfeil runter und Enter angenommen, nicht bei bloßem Enter). Geprüft: `php tests/lauf.php Beschaffung` (184), `node tests/browser/beschaffung.mjs` (69), `node tests/browser/lager.mjs` (153). **Nicht geprüft:** PHP 8.5, PostgreSQL 19, Update eines Bestands mit Anforderungen aus 0.7.98. **Vom selben Auftrag noch offen, als nächste Schritte:** (1) Wareneingangskontrolle und Zugang aus der Bestellung mit Protokoll (Abschnitt 12; vorher die Tabelle der Prüfpunkte je Art vorlegen, WK20); (2) Stammdatenquelle mit Adaptern (Abschnitt 14; vorher SD20 klären). Die Einträge darunter sind der Weg dorthin.
 
 **Bestellanforderung (F216, F217, F222, P60) – 0.7.98, der Commit, der mit „0.7.98:“ beginnt; den Tag setzt der Verantwortliche.** Auftrag 12:39 und 13:54: „dann bau mal die BANF!“ Gebaut ist **Stufe 1** als neues Modul `beschaffung` 0.1.0 am Buch (BESTELLANFORDERUNG.md Abschnitt 10): Migration `module/beschaffung/migrationen/0001_beschaffung.sql`, `src/Modul.php`, `src/WebController.php`, Seite `oeffentlich/bedarf.js` (eigene `gemeinsam.js` und `beschaffung.css`, weil das Modul ohne Lager laufen muss). Dazu im Lager `src/Dienst.php` (Bedarf, Artikel, Artikelanlage, GTIN ergänzen, Bezugsquelle merken; `nachbestellung()` ruft jetzt `Dienst::bedarf()`), Migration `0012_gtin_ergaenzen.sql`, Modul `lager` 0.7.5; im Kern `Dienste::berechtigte()`. Geprüft: `php tests/lauf.php Beschaffung` (150), `php tests/lauf.php Lager` (436), `php tests/lauf.php Oberflaeche` (112), `node tests/browser/beschaffung.mjs` (49, mit Bildern), `node tests/browser/lager.mjs` (153, nach dem Umbau der Nachbestellung auf den Dienst). **Nicht geprüft:** PHP 8.5, PostgreSQL 19, das Einschalten des Moduls auf der VM. **Zu bestätigen BU1–BU15.** Als Nächstes dort: Stufe 2 – Wareneingang aus der Bestellung (BA13, BA14); bis dahin bucht „Eingang melden“ für Lagerware nichts ins Lager (BU4).
 
