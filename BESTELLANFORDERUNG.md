@@ -474,3 +474,16 @@ wählbare Spalten zu führen“): **„Das nehme ich gerne.“**
 | FG41 | **Liegt der Treffer in der Hauptzeile** (Bezeichnung, Vermerk), bleibt die Zwischenzeile zu; liegt er in beiden, ist sie auf. Hervorgehoben wird der Text an jeder Stelle, an der er steht – auch in der Hauptzeile. |
 | FG42 | **Der Baustein, nicht nur dieses Grid:** Das Hervorheben des gefundenen Texts und das Aufklappen bei einem Treffer in einer Unterzeile gehören in `tabellenfilter` (F198) und gelten dann überall, wo eine Liste Unterzeilen hat – auch im Bestand, wo der Filter heute Artikel einer Artikelgruppe findet, ohne zu zeigen, wo. **Ob das dort gleich mitkommen soll, ist offen.** |
 
+### 13.9 Entscheidung vom 2026-11-30, 14:09 (F231): im Baustein, auch im Bestand
+
+Auf die Frage, ob das Hervorheben und Aufklappen in den gemeinsamen Listenbaustein gehört und im Bestand gleich
+mitkommen soll: **„Ja.“**
+
+| # | Festlegung | Stand |
+|---|---|---|
+| FG42 | Hervorheben des gefundenen Texts und Aufklappen bei einem Treffer in einer Unterzeile sind Eigenschaften von `tabellenfilter` (F198) und gelten in jeder Liste mit Unterzeilen. | **entschieden** |
+| FG43 | **Im Bestand:** Findet der Freitext einen Artikel einer Artikelgruppe, ist die Gruppe aufgeklappt, solange der Filter gilt, und der Text ist am Artikel hervorgehoben; ohne Filter steht das Dreieck wieder, wie der Nutzer es gestellt hat. Dasselbe gilt für die Chargen unten, wo eine Liste Unterzeilen bekommt. | **entschieden** |
+| FG39–FG41 | Die Lesart aus 13.8 (aufgeklappt bei Treffer, Fundstelle hervorgehoben, Zustand danach wie vorher) ist mit dem „Ja“ nicht eigens bestätigt, aber vorausgesetzt. | gilt, solange nichts anderes gesagt ist |
+
+Als Regel des Bausteins steht das auch in OBERFLAECHE.md nachzutragen, sobald es gebaut wird.
+

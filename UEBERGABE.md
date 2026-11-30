@@ -40,6 +40,8 @@ der VM. **Zu bestätigen SA1–SA10** (STUECKLISTE.md Abschnitt 8).
 
 **Entschieden 2026-11-30, 14:08 (F230) – nicht gebaut:** FG35–FG37 bestätigt; Auflage zu FG36: Treffer des Filters in der Zwischenzeile müssen erkennbar sein. BESTELLANFORDERUNG.md 13.8, FG39–FG42 (Zwischenzeile bei Treffer aufgeklappt, Fundstelle hervorgehoben; als Eigenschaft des Bausteins `tabellenfilter`). Weiter kein Auftrag zum Bauen.
 
+**Entschieden 2026-11-30, 14:09 (F231) – nicht gebaut:** Hervorheben und Aufklappen bei Treffern in Unterzeilen kommen in den Baustein `tabellenfilter` und gelten auch im Bestand (Artikel einer Artikelgruppe). BESTELLANFORDERUNG.md 13.9, FG42, FG43; beim Bauen in OBERFLAECHE.md nachtragen.
+
 **0.7.96 (F215) – der Commit, der mit „0.7.96:“ beginnt; den Tag setzt der Verantwortliche:** „Teil einbauen …“ mit „neu
 zubuchen und einbauen“ in einem Vorgang (STUECKLISTE.md 12.3, ZE1–ZE4). Geprüft: `php tests/lauf.php Lager` (436),
 `node tests/browser/lager.mjs` (153).
