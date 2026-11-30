@@ -487,3 +487,71 @@ mitkommen soll: **„Ja.“**
 
 Als Regel des Bausteins steht das auch in OBERFLAECHE.md nachzutragen, sobald es gebaut wird.
 
+### 12.4 Entscheidungen vom 2026-11-30, 14:16 (F232) – nicht gebaut
+
+| Frage (12.3 und WK12) | Antwort des Verantwortlichen | Gelesen als |
+|---|---|---|
+| Prüfpunkte: fest für alle oder je Art? | „Unterscheidet sich je Art des Artikels, anhand der Liste.“ | **WK13 – Prüfpunkte je Art des Artikels.** Grundlage ist die vorgeschlagene Liste (richtiger Artikel, Menge gegen bestellt, unversehrt, Charge bzw. Seriennummer und Verfall wie auf der Packung, Restlaufzeit); je Art (Arzneimittel, Medizinprodukt, Verbrauch, sonstiges) gilt eine Auswahl daraus. **Als Regelwerk** (F139): Vorgabe als Steuerdatei im Modul, vom Mandanten in der Oberfläche anzupassen; der Verantwortliche prüft sie. **Welche Punkte bei welcher Art gelten, ist als Vorgabe noch festzulegen** (WK20). |
+| Teillieferungen: je Lieferung ein Protokoll? | „Macht Sinn, nur damit ist Lieferantenmanagement sinnvoll möglich.“ | **WK14 – je Lieferung ein Protokoll**, auch mehrere zu einer Bestellung. Das Protokoll trägt den Lieferanten, das Lieferdatum gegen den zugesagten Termin und das Ergebnis je Position – daraus lässt sich später je Lieferant auswerten (pünktlich, vollständig, Abweichungen). Die Auswertung selbst ist nicht Teil dieser Stufe. Das widerspricht BA29 nicht: Der Lieferant *steuert* weiter nichts, er wird *beurteilbar*. |
+| Kontrolle auch beim „Zugang ohne Beleg“? | „Ja, muss – sonst könnte ich die Lebenswirklichkeit nicht abbilden.“ | **WK15 – die Kontrolle gilt für jeden Zugang von außen**, mit oder ohne Bestellung in kumero. Ohne Bestellung entfällt nur der Vergleich „gegen bestellt“; Lieferant und Lieferscheinnummer werden dann dort erfasst. Ausgenommen bleiben Zugänge, die keine Lieferung sind (Anfangsbestand, Berichtigung, Inventurdifferenz). |
+| Bestellung und Rechnung zur selben Ware (BA14) | „Im Grundsatz ja, garantieren kann das bei Menschen keiner.“ | **WK16 – BA14 bestätigt als Regel, nicht als Sperre:** Einmal einbuchen, die zweite Quelle wird verknüpft. kumero **warnt**, wenn zu einer Ware schon ein Zugang aus der anderen Quelle da ist (gleiche GTIN bzw. Artikel, Lieferant, Zeitraum), und verhindert nichts – ein doppelter Zugang bleibt möglich und ist durch Ausbuchen mit Grund „Berichtigung“ zu heilen. |
+| Reklamation und Rücksendung | „Ja, als Option.“ | **WK17 – als Option:** Vorgabe ist Zustand und Vermerk an der Position („nicht angenommen“, Grund). Wer es einschaltet (Einstellung des Buchs), bekommt daraus einen eigenen Vorgang „Reklamation“ mit Verlauf (gemeldet, Antwort des Lieferanten, Rücksendung, Ersatz oder Gutschrift, erledigt). Der Vorgang ist noch nicht beschrieben. |
+| Temperatur bei Kühlware | „Ja, als Option.“ | **WK18 – als Option:** ein Feld „Temperatur beim Eingang“ je Position, das nur erscheint, wo der Artikel gekühlt zu lagern ist (hängt an den Lagerbedingungen am Artikel, ARTIKELEIGENSCHAFTEN.md AE3 – die sind noch nicht gebaut). Außerhalb des Bereichs: Warnung, keine Sperre (AE4). |
+| Wer kontrolliert? | „Die Rollendefinition sollte das stabil abdecken können.“ | **WK19 – keine Regel neben den Rollen** (wie BA5): Ein eigenes Recht „Wareneingang kontrollieren“ neben „bewegen“, damit sich Kontrolle und Bestellen trennen lassen, wo ein Betrieb das will – durch Zuweisen der Rollen, nicht durch eine Sperre im Programm. Vorgabe: Lager und Lagerleitung haben es, der Einkauf nicht. |
+| – | – | **WK20 – offen:** die Vorgabe „welcher Prüfpunkt bei welcher Art“ als Tabelle zur Durchsicht; der Vorgang „Reklamation“; die Auswertung je Lieferant. |
+
+## 14. Entwurf vom 2026-11-30: Stammdaten zur GTIN aus dem Internet (F232) – zur Freigabe, nicht gebaut
+
+> „Auch wenn es ein Bruch mit den Konventionen sein mag: Können wir im Internet nach Stammdaten suchen, wenn die GTIN
+> erfasst wird (z. B. via deiner API)?“
+
+### 14.1 Was das berührt
+
+**Es berührt eine Grenze, die in CLAUDE.md als nicht verhandelbar steht:** „Daten nach Art. 9 DSGVO bleiben lokal: keine
+Cloud, keine externe API, keine Telemetrie.“ kumero ruft heute von sich aus nichts außerhalb der Maschine auf – außer
+Paperless, das der Betreiber selbst anbindet.
+
+Was hinausginge, ist **eine GTIN**: die Nummer eines Handelsartikels, keine Angabe zu einer Person und kein Art.-9-Datum.
+Mit ihr gehen aber die Adresse der Praxis im Netz und der Zeitpunkt hinaus – wer viele Abfragen sieht, sieht, was eine
+Praxis führt. Das ist kein Gesundheitsdatum eines Patienten; es ist trotzdem eine Entscheidung des Verantwortlichen, und
+sie gehört als **benannte Ausnahme** nach AGENTS.md und CLAUDE.md (wie F171), nicht stillschweigend in den Code.
+
+### 14.2 Woher die Daten kämen – nachgeschlagen am 2026-11-30
+
+| Quelle | Was sie liefert | Zugang |
+|---|---|---|
+| **EUDAMED** (EU-Datenbank für Medizinprodukte) | Zum UDI-DI – bei GS1-Kennzeichnung ist das die GTIN – Hersteller, Handelsname, Modell, Risikoklasse, Nomenklatur (EMDN), Status. Die Registrierung der Produkte ist seit 2026-05-28 Pflicht, für Bestandsprodukte bis 2026-11. | Öffentliche REST-Schnittstelle der Kommission, ohne Anmeldung; die Daten werden alle zwei Stunden nachgezogen. |
+| **Verified by GS1** | Zu jeder GTIN mindestens, welche Firma sie vergeben hat; wo der Hersteller es eingetragen hat, auch Bezeichnung, Marke, Bild. | Auf gs1.org frei, aber höchstens 30 Abfragen in 24 Stunden und nur über die Seite. Eine Schnittstelle gibt es für Mitglieder über ihre GS1-Organisation (GS1 Germany) – kostenpflichtig, Vertrag nötig. |
+| **AccessGUDID** (FDA, USA) | Zum Device Identifier Hersteller, Marke, Modell, Nomenklatur (GMDN), Packungsebenen. | Freie Schnittstelle. Enthält nur, was in den USA gemeldet ist – für hiesige Ware lückenhaft. |
+| **Arzneimittel** | In Deutschland über die PZN, nicht über die GTIN; die Verzeichnisse (IFA, ABDA-Artikelstamm) sind lizenzpflichtig. | **Nicht nachgeschlagen** – eigener Punkt, falls gewünscht (ARTIKELEIGENSCHAFTEN.md 3.9 nennt die PZN). |
+
+Quellen: Benutzerhandbuch „Public API“ der EUDAMED (Europäische Kommission, 2026) und Informationszentrum der EUDAMED;
+gs1.org, Nutzungsbedingungen und Hilfe zu „Verified by GS1“; accessgudid.nlm.nih.gov, „Device Lookup API“.
+
+**Zu „via deiner API“** (ein Sprachmodell fragen): Davon rate ich ab. Ein Sprachmodell kennt GTINs nicht verlässlich und
+würde im Zweifel plausible, aber falsche Stammdaten liefern – bei Medizinprodukten das Gegenteil dessen, was eine
+Wareneingangskontrolle braucht. Es wäre außerdem ein Cloud-Dienst mit Vertrag und Kosten je Abfrage. Die Register oben
+sind die Quelle selbst: amtlich bzw. vom Hersteller gepflegt, und bei EUDAMED ohne Konto.
+
+### 14.3 Entscheidungen
+
+| # | Frage | Vorschlag |
+|---|---|---|
+| SD1 | **Die Ausnahme selbst:** Darf kumero eine GTIN an ein öffentliches Register senden? | Ja, als benannte Ausnahme mit engen Grenzen (SD3–SD8). Eintrag in AGENTS.md und in CLAUDE.md unter „Grenzen“: *Benannte Ausnahme: Stammdaten zu einer GTIN aus einem vom Administrator eingeschalteten öffentlichen Register; gesendet wird nur die GTIN.* |
+| SD2 | **Welche Quellen zuerst?** | Stufe 1 nur **EUDAMED** (frei, amtlich, trifft den Kern: Medizinprodukte). GS1 erst, wenn ein Vertrag mit GS1 Germany gewollt ist. AccessGUDID als zweite freie Quelle – oder weglassen. |
+| SD3 | **Aus – bis jemand es einschaltet.** | Vorgabe aus. Eingeschaltet wird je Mandant vom Administrator, je Quelle; die Seite nennt, was dann wohin geht. Ohne Einschalten ändert sich an kumero nichts. |
+| SD4 | **Nur auf Knopfdruck.** | Nie von selbst beim Tippen oder Scannen: Neben dem Feld GTIN steht „Stammdaten suchen“. Der Mensch löst die Abfrage aus. |
+| SD5 | **Was gesendet wird.** | Ausschließlich die GTIN. Kein Mandant, kein Nutzer, keine Menge, kein Lieferant, kein Preis. Der Aufruf geht vom Server aus, nicht aus dem Browser des Nutzers. |
+| SD6 | **Was mit der Antwort geschieht.** | Sie ist ein **Vorschlag**: Der Dialog zeigt, was gefunden wurde und woher (Quelle, Stand); der Nutzer übernimmt Feld für Feld oder alles. Ausgefüllte Felder werden nie überschrieben, ohne dass er es sieht und bestätigt (SA6). Am Artikel steht, welche Angaben aus welcher Quelle stammen. |
+| SD7 | **Welche Felder.** | Bezeichnung (Handelsname), Hersteller, Herstellernummer bzw. Modell, Art „Medizinprodukt“, Risikoklasse, Nomenklatur. Hersteller und Herstellernummer gibt es am Artikel noch nicht (FG38) – sie kämen damit dazu. |
+| SD8 | **Protokoll und Fehler.** | Jede Abfrage steht im Protokoll (wer, wann, welche Quelle – ohne Antwort). Ist das Register nicht erreichbar oder kennt es die GTIN nicht, sagt kumero das und alles geht von Hand weiter; nichts hängt davon ab. Zeitgrenze wenige Sekunden. |
+| SD9 | **Merken.** | Eine gefundene Antwort merkt sich kumero je GTIN (im Mandanten), damit dieselbe Nummer nicht wieder hinausgeht; „neu abfragen“ auf Wunsch. |
+| SD10 | **Wo es greift.** | Am Artikel („Bearbeiten …“, „Artikel neu …“), beim Anlegen eines Artikels in der Beschaffung und in der Wareneingangskontrolle beim Abgleich „richtiger Artikel“ – dort zeigt es, was die gescannte GTIN laut Register ist. |
+| SD11 | **Netz.** | Die Maschine braucht dafür ausgehendes HTTPS zu genau den eingeschalteten Adressen. INSTALL.md nennt sie; wer seine Maschine nach außen sperrt, lässt es aus. Die Spielwiese: aus. |
+| SD12 | **Katalog.** | Die gemerkten Antworten sind der natürliche Anfang des Artikelkatalogs über alle Mandanten (KATALOG.md, P48). Zusammen entscheiden oder getrennt? |
+
+### 14.4 Nicht Teil dieses Entwurfs
+
+Preise, Verfügbarkeit oder Bilder aus Shops; Abruf von Angeboten; Bestellen über eine Schnittstelle (BA20: keine
+Schnittstelle zu einem Shop); Arzneimittel-Stammdaten (PZN).
+

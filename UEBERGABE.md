@@ -42,6 +42,8 @@ der VM. **Zu bestätigen SA1–SA10** (STUECKLISTE.md Abschnitt 8).
 
 **Entschieden 2026-11-30, 14:09 (F231) – nicht gebaut:** Hervorheben und Aufklappen bei Treffern in Unterzeilen kommen in den Baustein `tabellenfilter` und gelten auch im Bestand (Artikel einer Artikelgruppe). BESTELLANFORDERUNG.md 13.9, FG42, FG43; beim Bauen in OBERFLAECHE.md nachtragen.
 
+**Entschieden 2026-11-30, 14:16 (F232) – nicht gebaut:** Wareneingangskontrolle: Prüfpunkte je Art des Artikels (als Regelwerk), je Teillieferung ein Protokoll, Kontrolle auch ohne Bestellung, BA14 als Regel mit Warnung, Reklamation und Temperatur als Option, eigenes Recht statt Sperre – BESTELLANFORDERUNG.md 12.4, WK13–WK20. **Neuer Entwurf zur Freigabe, Abschnitt 14 (SD1–SD12): Stammdaten zur GTIN aus öffentlichen Registern** (EUDAMED zuerst). **Achtung: Das berührt die Grenze „keine externe API“ in CLAUDE.md – gebaut wird erst, wenn der Verantwortliche die benannte Ausnahme (SD1) ausdrücklich entscheidet; dann zuerst AGENTS.md und CLAUDE.md „Grenzen“ nachziehen.** Von „via Sprachmodell“ ist abgeraten (14.2).
+
 **0.7.96 (F215) – der Commit, der mit „0.7.96:“ beginnt; den Tag setzt der Verantwortliche:** „Teil einbauen …“ mit „neu
 zubuchen und einbauen“ in einem Vorgang (STUECKLISTE.md 12.3, ZE1–ZE4). Geprüft: `php tests/lauf.php Lager` (436),
 `node tests/browser/lager.mjs` (153).
