@@ -459,3 +459,18 @@ wählbare Spalten zu führen“): **„Das nehme ich gerne.“**
 | FG37 | **Aus der vorherigen BANF** (FG17, FG25) kommen bei Enter Hersteller, Herstellernummer und Link mit in die Zwischenzeile; die Zeile zeigt dann an, dass dort etwas steht. | Lesart |
 | FG38 | **Am Artikel** gibt es heute kein Feld für Hersteller und Herstellernummer (ARTIKELEIGENSCHAFTEN.md 3.1 schlägt sie vor). Wird beim Beschaffen ein Artikel neu angelegt, bleiben die Angaben deshalb an der Position; sie an den Artikel zu übernehmen, wartet auf diese Felder. | Hinweis |
 
+### 13.8 Entscheidungen vom 2026-11-30, 14:08 (F230): Treffer in der Zwischenzeile
+
+| Lesart aus 13.7 | Antwort des Verantwortlichen | Stand |
+|---|---|---|
+| FG35 – die zugeklappte Zeile zeigt an, dass in der Zwischenzeile etwas steht | „Einverstanden.“ | **bestätigt** |
+| FG36 – der Freitext am Spaltenkopf durchsucht die Zwischenzeile mit | „Gerne, ABER: Bei Treffern in den Zwischenzeilen muss klar sein, dass dort die gesuchten Werte enthalten sind.“ | **bestätigt mit Auflage** – FG39–FG42 |
+| FG37 – Hersteller, Herstellernummer und Link kommen aus der vorherigen BANF mit | „Gerne.“ | **bestätigt** |
+
+| # | Gelesen als |
+|---|---|
+| FG39 | **Ein Treffer in der Zwischenzeile zeigt sich selbst:** Solange der Filter gilt, ist bei jeder Position, die *wegen* ihrer Zwischenzeile gefunden wurde, die Zwischenzeile **aufgeklappt**, und der gefundene Text ist dort **hervorgehoben** (im Feld Hersteller, Herstellernummer oder Link). Niemand muss raten, warum die Zeile in der Liste steht. |
+| FG40 | **Das ist kein Verstoß gegen „nichts verschiebt sich von selbst“ (F106):** Der Nutzer hat gefiltert; die Liste zeigt das Ergebnis seiner Eingabe. Nimmt er den Filter weg, sind die Zwischenzeilen wieder so auf oder zu, wie er sie selbst gestellt hatte – der Filter merkt sich nichts und stellt nichts um. |
+| FG41 | **Liegt der Treffer in der Hauptzeile** (Bezeichnung, Vermerk), bleibt die Zwischenzeile zu; liegt er in beiden, ist sie auf. Hervorgehoben wird der Text an jeder Stelle, an der er steht – auch in der Hauptzeile. |
+| FG42 | **Der Baustein, nicht nur dieses Grid:** Das Hervorheben des gefundenen Texts und das Aufklappen bei einem Treffer in einer Unterzeile gehören in `tabellenfilter` (F198) und gelten dann überall, wo eine Liste Unterzeilen hat – auch im Bestand, wo der Filter heute Artikel einer Artikelgruppe findet, ohne zu zeigen, wo. **Ob das dort gleich mitkommen soll, ist offen.** |
+

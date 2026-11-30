@@ -1,6 +1,6 @@
 # UEBERGABE.md – Stand der Arbeit für den nächsten Chat
 
-Stand: 2026-11-25, kumero **0.7.98**. Diese Datei sagt, wo die Arbeit steht und wie sie praktisch abläuft.
+Stand: 2026-11-30, kumero **0.7.98**. Diese Datei sagt, wo die Arbeit steht und wie sie praktisch abläuft.
 Maßgeblich bleiben **AGENTS.md** (Entscheidungen F1–F196, Leitlinie L5, offene Punkte P10–P55) und **CLAUDE.md** (Arbeitsweise, Grenzen).
 Wer weiterarbeitet, liest zuerst diese drei Dateien und danach die Spezifikation des Teils, an dem gearbeitet wird.
 
@@ -37,6 +37,8 @@ der VM. **Zu bestätigen SA1–SA10** (STUECKLISTE.md Abschnitt 8).
 **Entschieden 18:10 (F228) – nicht gebaut:** Link zum Shop als Feld in einer Zwischenzeile, die das kleine Dreieck vor der Position aufklappt. BESTELLANFORDERUNG.md 13.6, FG28–FG32.
 
 **Entschieden 18:33 (F229) – nicht gebaut:** Hersteller und Herstellernummer stehen mit dem Link in der Zwischenzeile, nicht als wählbare Spalten (FG20 entfällt). BESTELLANFORDERUNG.md 13.7, FG33–FG38. **Stand des Grids:** beschrieben in den Abschnitten 11 bis 13.7; offen nur der geschätzte Preis je Position; zu bestätigen die Lesarten FG25–FG27, FG35–FG37 und Abschnitt 12 (Wareneingangskontrolle). Kein Auftrag zum Bauen.
+
+**Entschieden 2026-11-30, 14:08 (F230) – nicht gebaut:** FG35–FG37 bestätigt; Auflage zu FG36: Treffer des Filters in der Zwischenzeile müssen erkennbar sein. BESTELLANFORDERUNG.md 13.8, FG39–FG42 (Zwischenzeile bei Treffer aufgeklappt, Fundstelle hervorgehoben; als Eigenschaft des Bausteins `tabellenfilter`). Weiter kein Auftrag zum Bauen.
 
 **0.7.96 (F215) – der Commit, der mit „0.7.96:“ beginnt; den Tag setzt der Verantwortliche:** „Teil einbauen …“ mit „neu
 zubuchen und einbauen“ in einem Vorgang (STUECKLISTE.md 12.3, ZE1–ZE4). Geprüft: `php tests/lauf.php Lager` (436),
